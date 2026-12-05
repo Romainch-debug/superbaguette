@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Empire Infini : le jeu qui ne s'arrête jamais</title>
+<meta name="description" content="Clique, fabrique des baguettes, construis ton empire. Ça tourne même quand tu n'es pas là.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23f2a900'/><text x='50' y='72' font-size='64' text-anchor='middle'>🥖</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#d6f3e4;--ink:#3b2314;--gold:#f2a900;--card:#fff;--line:#b5dfc8;--ok:#1f9d62}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Fredoka',ui-rounded,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden}
+#app{height:100%;height:100dvh;display:grid;grid-template-rows:auto 1fr;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+@media (min-width:820px){#app{grid-template-columns:1fr 1fr;grid-template-rows:1fr}}
+#left{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 16px;text-align:center;position:relative}
+#count{font-size:clamp(40px,10vw,76px);font-weight:700;line-height:1}
+#cps{font-size:18px;opacity:.8;margin-top:2px}
+#boost{height:26px;font-weight:700;color:#b45309;margin:4px 0}
+#bag{font-size:clamp(100px,26vw,200px);line-height:1;background:none;border:0;cursor:pointer;padding:6px;transition:transform .07s;filter:drop-shadow(0 12px 0 rgba(59,35,20,.15))}
+#bag:active,#bag.p{transform:scale(.92) rotate(-5deg)}
+#bag:focus-visible,.item:focus-visible,.mini:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+.f{position:fixed;font-weight:700;font-size:24px;color:var(--ink);pointer-events:none;animation:up .8s ease-out forwards;z-index:9}
+@keyframes up{to{transform:translateY(-70px);opacity:0}}
+#gold{position:fixed;z-index:8;font-size:64px;background:none;border:0;cursor:pointer;animation:bob 1s ease-in-out infinite;filter:drop-shadow(0 0 14px #ffd23f)}
+@keyframes bob{50%{transform:translateY(-10px) scale(1.08)}}
+#tools{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;justify-content:center}
+.mini{font:500 14px 'Fredoka',sans-serif;border:2px solid var(--line);background:transparent;color:var(--ink);border-radius:99px;padding:6px 14px;cursor:pointer}
+#right{overflow-y:auto;padding:12px 14px 24px;background:#eefaf3;border-top:3px solid var(--line)}
+@media (min-width:820px){#right{border-top:0;border-left:3px solid var(--line)}}
+h2{margin:6px 4px 10px;font-size:20px}
+.item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:0;border-radius:16px;padding:10px 14px;margin-bottom:8px;font-family:inherit;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--line)}
+.item:disabled{opacity:.5;cursor:default}
+.item:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.ic{font-size:34px;width:44px;text-align:center}
+.tx{flex:1;min-width:0}
+.tx b{display:block;font-size:18px}.tx small{opacity:.75;font-size:14px}
+.cost{font-weight:700;color:var(--ok);white-space:nowrap}
+.item:disabled .cost{color:inherit}
+.own{font-size:26px;font-weight:700;min-width:36px;text-align:right}
+.badge{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--card);margin:3px;font-size:20px;opacity:.3;filter:grayscale(1)}
+.badge.on{opacity:1;filter:none;box-shadow:0 2px 0 var(--line)}
+.dqr{background:var(--card);border-radius:14px;padding:8px 12px;margin-bottom:6px;font-size:15px}.dqr i{display:block;height:6px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}.dqr i b{display:block;height:100%;background:var(--ok)}.dqr.ok{opacity:.7}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;text-align:center;max-width:90vw}
+.skb{width:56px;height:56px;font-size:30px;border-radius:14px;border:3px solid var(--line);background:var(--card);margin:3px;cursor:pointer;padding:0}.skb.lock{filter:grayscale(1);opacity:.4}.skb.sel{border-color:var(--gold)}.skb:focus-visible{outline:3px solid var(--gold)}
+#tabs{position:sticky;top:-12px;z-index:4;display:flex;gap:6px;overflow-x:auto;margin:-12px -14px 10px;padding:10px 14px;background:#eefaf3;border-bottom:2px solid var(--line)}
+#tabs button{flex:none;font:500 15px 'Fredoka',sans-serif;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 14px;cursor:pointer}
+#tabs button.on{background:var(--gold);border-color:var(--gold);font-weight:700}
+button.badge{border:0;cursor:pointer;padding:0}.badge.sel{outline:3px solid var(--gold)}
+body.dark{--bg:#0f2a24;--ink:#f2efe6;--card:#17372f;--line:#2a5a50;--ok:#46d68c;color-scheme:dark}
+body.dark #right,body.dark #tabs{background:#12302a}
+body.dark #tabs button.on,body.dark #toast{color:#0f2a24}
+@keyframes fall2{from{transform:translateY(-70px)}to{transform:translateY(112vh)}}
+.buysel button.on{background:var(--gold);border-color:var(--gold);color:#3b2314}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#gold{animation:none}.f{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="left">
+    <div id="lvbox" style="width:min(88%,380px);margin-bottom:8px"><div style="font-weight:700;font-size:17px"><span id="lvn">Niveau 1</span> <span id="lvnext" style="font-weight:500;font-size:13px;opacity:.8"></span></div><div style="height:9px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px"><i id="lvbar" style="display:block;height:100%;width:0;background:var(--gold);transition:width .3s"></i></div><div id="lvxp" style="font-size:12px;opacity:.7;margin-top:3px"></div></div>
+    <div id="count">0</div>
+    <div id="cps">0 baguette par seconde</div>
+    <div id="goal" style="font-size:15px;font-weight:700;min-height:22px;margin-top:4px"></div>
+    <div id="stars" style="font-weight:700"></div>
+    <div id="boost"></div>
+    <div id="combo" style="height:24px;font-weight:700;color:#b45309"></div>
+    <button class="mini" id="gift" style="display:none;margin-bottom:6px">🎁 Cadeau du jour</button>
+    <button class="mini" id="bday" style="display:none;margin-bottom:6px;background:var(--gold);border-color:var(--gold);color:#3b2314">🎂 Cadeau d'anniversaire !</button>
+    <div id="fun" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:6px"><button class="mini" id="wheel">🎡 Roue du jour</button><button class="mini" id="knead">🥖 Pétrir (mini-jeu)</button><button class="mini" id="rainbtn">🌧️ Pluie de baguettes</button></div>
+    <div id="news" style="font-size:14px;opacity:.75;min-height:36px;max-width:420px"></div>
+    <button id="bag" aria-label="Fabriquer une baguette">🥖</button>
+    <div id="tools"><button class="mini" id="share">Partager</button><button class="mini" id="reset">Recommencer</button><button class="mini" id="buy">Achat : x1</button><button class="mini" id="exp">Exporter</button><button class="mini" id="imp">Importer</button><button class="mini" id="snd">Son : oui</button><button class="mini" id="theme">Thème : auto</button><button class="mini" id="note">Chiffres : abrégés</button></div>
+  </section>
+  <section id="right">
+    <h2>📖 Histoire</h2><div id="story"></div>
+    <h2>Défis du jour <span id="dqs" style="font-weight:500;font-size:15px"></span></h2><div id="dq"></div>
+    <h2>🗓️ Défis de la semaine</h2><div id="wq"></div>
+    <h2>⚡ Boosts</h2><div id="bst"></div>
+    <h2>Boulangers <span style="font-weight:500;font-size:14px">(×2 à 10, 25, 50, 100 et 200)</span></h2><div class="buysel" style="margin:2px 0 8px;font-size:14px">Quantité : <button class="mini" data-b="1">×1</button> <button class="mini" data-b="10">×10</button> <button class="mini" data-b="100">×100</button> <button class="mini" data-b="0">Max</button></div><div id="gens"></div>
+    <h2>Améliorations</h2><button class="mini" id="upsall" style="margin-bottom:8px">Tout acheter</button><div id="ups"></div>
+    <h2>⭐ Étoiles Michelin</h2>
+    <button class="item" id="pres"><span class="ic">⭐</span><span class="tx"><b>Décrocher des étoiles</b><small id="pdesc"></small></span></button>
+    <h2>🏢 Mon entreprise <span id="colv" style="font-weight:500;font-size:15px"></span></h2><div class="buysel" style="margin:2px 0 8px;font-size:14px">Quantité : <button class="mini" data-b="1">×1</button> <button class="mini" data-b="10">×10</button> <button class="mini" data-b="100">×100</button> <button class="mini" data-b="0">Max</button></div><div id="dep"></div>
+    <h2>🔬 Recherche</h2><button class="mini" id="resall" style="margin-bottom:8px">Tout acheter</button><div id="res"></div>
+    <h2>Acquisitions</h2><button class="mini" id="acqall" style="margin-bottom:8px">Tout acheter</button><div id="acq"></div>
+    <h2>🌍 Secteurs d'activité</h2><div class="buysel" style="margin:2px 0 8px;font-size:14px">Quantité : <button class="mini" data-b="1">×1</button> <button class="mini" data-b="10">×10</button> <button class="mini" data-b="100">×100</button> <button class="mini" data-b="0">Max</button></div><div id="sec"></div>
+    <h2>📦 Contrats entreprises</h2><div id="ct"></div>
+    <h2>📈 Bourse du pain</h2>
+    <div class="dqr"><b id="bpx"></b><svg viewBox="0 0 120 30" preserveAspectRatio="none" width="100%" height="48" aria-hidden="true"><polyline id="bpl" fill="none" stroke="#1f9d62" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><div id="bpos" style="font-size:14px;margin-bottom:8px"></div><button class="mini" id="binv">Investir 10 %</button> <button class="mini" id="bsell">Tout vendre</button></div>
+    <h2>🏬 Franchise</h2>
+    <button class="item" id="fran"><span class="ic">🏬</span><span class="tx"><b>Ouvrir une franchise</b><small id="fdesc"></small></span></button>
+    <h2>Collection <span id="skn" style="font-weight:500;font-size:15px"></span></h2><div id="sk"></div>
+    <h2>👤 Compte <span id="accs" style="font-weight:500;font-size:15px"></span></h2>
+    <div class="dqr">
+      <div id="accOut"><input id="accName" maxlength="16" placeholder="Pseudo" autocomplete="off" style="font:inherit;padding:8px 12px;border-radius:10px;border:2px solid var(--line);width:46%;max-width:180px"> <input id="accSec" type="password" maxlength="64" placeholder="Code secret (6+)" autocomplete="off" style="font:inherit;padding:8px 12px;border-radius:10px;border:2px solid var(--line);width:46%;max-width:200px">
+        <div style="margin-top:8px"><button class="mini" id="accReg">Créer le compte</button> <button class="mini" id="accLog">Me connecter</button></div></div>
+      <div id="accIn" style="display:none"><b id="accWho"></b><div style="margin-top:8px"><button class="mini" id="accSave">Sauvegarder maintenant</button> <button class="mini" id="accOutBtn">Déconnexion</button></div></div>
+      <div id="accMsg" style="font-size:14px;opacity:.85;margin-top:8px">Pas d'e-mail : juste un pseudo et un code secret pour retrouver ta partie sur un autre appareil.</div>
+    </div>
+    <h2>🎂 Anniversaire</h2>
+    <div class="dqr"><div id="bdTxt" style="margin-bottom:8px"></div><select id="bdD" aria-label="Jour"></select> <select id="bdM" aria-label="Mois"></select> <button class="mini" id="bdOk">Enregistrer</button></div>
+    <h2>🏆 Classement mondial</h2>
+    <div class="dqr"><input id="pseudo" maxlength="16" placeholder="Ton pseudo" autocomplete="off" style="font:inherit;padding:8px 12px;border-radius:10px;border:2px solid var(--line);width:56%;max-width:240px"> <button class="mini" id="pseudoOk">Valider</button> <button class="mini" id="lbr">Actualiser</button><div id="lbmsg" style="font-size:14px;opacity:.8;margin-top:6px"></div></div>
+    <div id="lb"></div>
+    <h2>Boutique des étoiles <span id="sufree" style="font-weight:500;font-size:15px"></span></h2><div id="su"></div>
+    <h2>Succès <span id="achn" style="font-weight:500;font-size:15px"></span></h2><div id="ach"></div>
+    <div class="dqr" id="achinfo">👆 Touche un succès pour voir ce qu'il faut faire.</div>
+    <h2>Statistiques</h2><div class="dqr" id="stat" style="line-height:1.6"></div>
+  </section>
+</div>
+<div id="tuto" style="display:none;position:fixed;inset:0;z-index:30;background:rgba(20,40,35,.88);align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;color:#3b2314;border-radius:24px;padding:24px;max-width:380px;text-align:center;line-height:1.5">
+    <h2 style="margin:0 0 10px">Bienvenue dans l'Empire Infini 🥖</h2>
+    <p style="margin:6px 0">1. Clique sur la baguette pour en fabriquer.</p>
+    <p style="margin:6px 0">2. Embauche des boulangers : ils produisent sans toi.</p>
+    <p style="margin:6px 0">3. Attrape les croissants dorés 🥐 et relève les défis du jour.</p>
+    <p style="margin:6px 0">4. Monte de niveau pour débloquer l'entreprise (niveau 50), les secteurs, la bourse et bien plus.</p>
+    <button class="mini" id="tutoOk" style="margin-top:12px;font-size:18px;background:var(--gold);border-color:var(--gold);color:#3b2314">C'est parti !</button>
+  </div></div>
+<div id="kn" style="display:none;position:fixed;inset:0;z-index:25;background:rgba(10,30,25,.92);align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:20px;color:#fff;text-align:center">
+  <h2 style="margin:0">Pétrissage</h2><div id="knmsg" style="font-size:20px;min-height:56px"></div>
+  <div style="position:relative;width:min(88vw,420px);height:34px;border-radius:99px;background:#355;overflow:hidden"><div style="position:absolute;left:34%;width:32%;top:0;bottom:0;background:#4a8"></div><div style="position:absolute;left:45%;width:10%;top:0;bottom:0;background:#f2a900"></div><b id="knmark" style="position:absolute;top:0;bottom:0;width:6px;background:#fff;left:0"></b></div>
+  <button class="mini" id="knstop" style="font-size:22px;padding:12px 40px;background:#f2a900;border-color:#f2a900;color:#3b2314">STOP</button>
+  <button class="mini" id="knclose" style="display:none;font-size:18px;color:#fff;border-color:#fff">Fermer</button></div>
+<div id="rain" style="display:none;position:fixed;inset:0;z-index:24;background:rgba(10,30,25,.78);overflow:hidden;touch-action:none"><div id="rainhud" style="position:absolute;top:calc(12px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-size:22px;font-weight:700;pointer-events:none;z-index:2"></div><div id="rainfield" style="position:absolute;inset:0"></div></div>
+<div id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id);
+const setH=(id,h)=>{const e=$(id);if(e._h!==h){e._h=h;e.innerHTML=h}};
+const GENS=[
+ ["🧑‍🍳","Apprenti","Pétrit pour toi",15,.1],
+ ["🔥","Four à pain","Cuit sans s'arrêter",100,1],
+ ["🏪","Boulangerie","Le quartier fait la queue",1100,8],
+ ["🏭","Usine","Cadence industrielle",12000,47],
+ ["🚀","Fournil spatial","Livraison en orbite",130000,260],
+ ["🌀","Portail à baguettes","Elles arrivent d'ailleurs",1.4e6,1400],
+ ["⏳","Four temporel","Cuit hier pour aujourd'hui",2e7,7800],
+ ["🌋","Volcan-fournaise","Chaleur gratuite",3.3e8,44000],
+ ["🪐","Boulangerie planétaire","Une par planète",5.1e9,260000],
+ ["🌌","Galaxie de levain","Ça gonfle partout",7.5e10,1.6e6],
+ ["🕳️","Trou noir à pâte","Rien ne lui échappe",1e12,1e7],
+ ["♾️","Boulanger infini","Au-delà du pain",1.7e13,6.5e7],
+ ["🏰","Château du pain","Une dynastie de boulangers",3e14,4e8],
+ ["🌠","Constellation fournil","Cuisson stellaire",5e15,2.5e9],
+ ["🔮","Four dimensionnel","Le pain de toutes les réalités",8e16,1.6e10],
+ ["🧿","Atelier cosmique","Pétrit des étoiles",1.5e18,1e11],
+ ["⚛️","Réacteur à levure","Fission de pâte",3e19,7e11],
+ ["🪬","Gardien du fournil","Un esprit boulanger",6e20,5e12],
+ ["🌈","Arc-en-ciel comestible","Pain multicolore",1e22,4e13]
+];
+const UPS=[
+ ["🌾","Farine bio","Chaque clic vaut x2",100,"c",2],
+ ["🥄","Levain maison","Chaque clic vaut x2",1000,"c",2],
+ ["📖","Recette secrète","Production x2",5000,"p",2],
+ ["⭐","Étoile au guide","Production x2",50000,"p",2],
+ ["👑","Meilleur boulanger","Production x3",500000,"p",3],
+ ["🌍","Label mondial","Production x3",5e7,"p",3],
+ ["🤲","Mains d'or","Chaque clic vaut x3",5e6,"c",3],
+ ["🧪","Fermentation lente","Production x2",5e8,"p",2],
+ ["🛰️","Réseau mondial","Production x2",5e10,"p",2],
+ ["🧬","Blé génétique","Production x3",5e12,"p",3],
+ ["💎","Farine de cristal","Chaque clic vaut x5",5e13,"c",5],
+ ["🏛️","Académie du pain","Production x5",5e15,"p",5],
+ ["🖐️","Doigts de fée","Chaque clic vaut x10",5e16,"c",10],
+ ["🔭","Cuisson de précision","Production x2",5e17,"p",2],
+ ["🌌","Pain galactique","Production x3",5e19,"p",3]
+];
+const SU=[
+ ["🥐","Croissants fréquents","Les croissants dorés arrivent 2 fois plus souvent",3],
+ ["🌙","Four de nuit","Production hors ligne jusqu'à 24 h",5],
+ ["✋","Mains de maître","Chaque clic vaut 5 % de ta production par seconde",8],
+ ["🎓","Héritage","Après chaque prestige : 10 apprentis, fours et boulangeries offerts",12],
+ ["🎉","Frénésie prolongée","La frénésie dure 40 s au lieu de 20 s",6],
+ ["🧲","Aimant à croissants","Les croissants dorés restent 20 s au lieu de 12 s",4],
+ ["💰","Fonds de démarrage","Après un prestige : tu repars avec 1 million de baguettes",10]
+];
+const DEP=[
+ ["📣","Marketing","Production +8 % par niveau",1e5,50],
+ ["🔬","R&D","Boulangers moins chers : −2 % par niveau (max 20)",5e5,20],
+ ["🚚","Logistique","Production hors ligne : +2 h par niveau",3e5,12],
+ ["🧑‍💼","Ressources humaines","Croissants dorés plus fréquents : −4 % d'attente par niveau",4e5,10],
+ ["💼","Finance","Intérêts : +0,002 % de ton stock par seconde et par niveau",8e5,20],
+ ["🤖","Automatisation","Achète seule des boulangers : niveau × 5 % de ton stock disponible",2e6,10],
+ ["🏭","Production","Boulangers : +3 % de production par niveau",1e6,30],
+ ["⚖️","Juridique","Contrôles fiscaux : −10 % de pertes par niveau",3e6,10],
+ ["⭐","Qualité","Contrats : +4 % de récompense par niveau",2e6,25]
+];
+const RES=[
+ ["🧫","Levure améliorée","Production x1,5",1e7,"p",1.5],
+ ["⚗️","Fermentation express","Boulangers 10 % moins chers",5e7,"g",.9],
+ ["🖱️","Pétrissage ergonomique","Clics x2",2e8,"c",2],
+ ["🌡️","Cuisson optimisée","Production x1,5",1e9,"p",1.5],
+ ["🧮","Optimisation fiscale","Boulangers 10 % moins chers",1e11,"g",.9],
+ ["🔩","Robotisation","Production x2",1e13,"p",2],
+ ["🧠","Intelligence artificielle","Production x2",1e15,"p",2],
+ ["🏗️","Entrepôts automatisés","Secteurs x2",1e17,"s",2],
+ ["🔋","Énergie propre","Boulangers 10 % moins chers",1e19,"g",.9],
+ ["🧪","Pain quantique","Production x3",1e21,"p",3],
+ ["🌐","Réseau logistique mondial","Secteurs x2",1e23,"s",2],
+ ["🤝","Alliance universelle","Production x3",1e25,"p",3]
+];
+const ACQ=[
+ ["🏪","Pain Doré SA","Production x1,5",2e8,1.5],["🥖","Le Fournil Réunis","Production x1,5",3e10,1.5],
+ ["🥐","Croissant Corp","Production x2",4e12,2],["🌾","Farine & Fils Holding","Production x2",5e14,2],
+ ["🌍","Baguette Global Inc.","Production x3",6e16,3],["🪙","Méga Pain Group","Production x3",8e18,3],
+ ["🏦","Banque de la Farine","Production x3",1e21,3],["📡","Pain Télécom","Production x4",1e23,4],
+ ["🛸","Galaxie Boulange","Production x4",1e25,4],["♛","Empire Universel","Production x5",1e27,5]
+];
+const GR=1.2,PACE=.5;
+const SEC=[
+ ["🧀","Fromagerie","fromages",[["Cave d'affinage",1e9],["Fromagerie industrielle",1e10],["Export AOP",1e11]],5e8,.06],
+ ["🍷","Vignoble","bouteilles",[["Parcelle de vigne",1e11],["Château",1e12],["Grand cru classé",1e13]],5e10,.12],
+ ["👗","Mode","vêtements",[["Atelier de couture",1e13],["Maison de mode",1e14],["Fashion Week",1e15]],5e12,.2],
+ ["💻","Technologie","licences",[["Start-up",1e15],["Licorne",1e16],["Géant du web",1e17]],5e14,.3],
+ ["⚡","Énergie","mégawatts",[["Parc d'éoliennes",1e17],["Centrale solaire",1e18],["Réacteur à fusion",1e19]],5e16,.15],
+ ["🏠","Immobilier","logements",[["Studio",1e19],["Résidence",1e20],["Gratte-ciel",1e21]],5e18,.1],
+ ["💎","Luxe","bijoux",[["Boutique de luxe",1e21],["Joaillerie",1e22],["Palais royal",1e23]],5e20,.25],
+ ["📺","Médias","abonnés",[["Chaîne locale",1e23],["Réseau national",1e24],["Plateforme mondiale",1e25]],5e22,.3],
+ ["💊","Santé","traitements",[["Pharmacie",1e25],["Laboratoire",1e26],["Biotech",1e27]],5e24,.1],
+ ["🛰️","Espace","fusées",[["Fusée légère",1e27],["Station orbitale",1e28],["Colonie martienne",1e29]],5e26,.35]
+];
+UPS.forEach(u=>{u[3]*=3});DEP.forEach(d=>{d[3]*=2});ACQ.forEach(a=>{a[3]*=3});
+const tier=(n)=>[10,25,50,100,200].filter(t=>n>=t).length;
+let S;
+const fresh=()=>({n:0,tot:0,clk:0,g:GENS.map(()=>0),u:UPS.map(()=>false),t:Date.now(),stars:0,pres:0,ach:{},su:SU.map(()=>false),dq:null,streak:0,lastAll:0,gc:0,pid:'',name:'',snd:true,skin:0,sku:{},gift:0,time:0,dep:DEP.map(()=>0),acq:ACQ.map(()=>false),inv:0,avgp:100,px:100,ct:[],cdone:0,sec:SEC.map(()=>({u:false,b:[0,0,0],r:0})),sp:SEC.map(()=>1),res:RES.map(()=>false),fr:0,t0:0,wq:null,bd:null,bclaim:0,bn:0,ls:0,lday:0,bu:0,v:11});
+let loaded=null;
+try{loaded=JSON.parse(localStorage.getItem('baguette-save'))}catch(e){}
+S=Object.assign(fresh(),(loaded&&typeof loaded==='object')?loaded:{});
+S.g=GENS.map((_,i)=>+(S.g&&S.g[i])||0);
+S.u=UPS.map((_,i)=>!!(S.u&&S.u[i]));
+S.su=SU.map((_,i)=>!!(S.su&&S.su[i]));
+if(!S.ach||typeof S.ach!=='object')S.ach={};
+S.n=+S.n||0;S.tot=+S.tot||0;S.clk=+S.clk||0;S.stars=+S.stars||0;S.t=+S.t||Date.now();S.streak=+S.streak||0;S.lastAll=+S.lastAll||0;S.gc=+S.gc||0;if(!S.dq||!Array.isArray(S.dq.q))S.dq=null;
+S.pid=(typeof S.pid==='string'&&S.pid)?S.pid:((window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Math.random()).slice(2)+Date.now());
+S.name=typeof S.name==='string'?S.name:'';S.snd=S.snd!==false;S.skin=Math.max(0,+S.skin||0);S.sku=(S.sku&&typeof S.sku==='object')?S.sku:{};S.gift=+S.gift||0;S.time=+S.time||0;S.dep=DEP.map((_,i)=>Math.max(0,Math.floor(+(S.dep&&S.dep[i])||0)));S.acq=ACQ.map((_,i)=>!!(S.acq&&S.acq[i]));S.inv=+S.inv||0;S.avgp=+S.avgp||100;S.px=+S.px||100;S.ct=Array.isArray(S.ct)?S.ct.filter(c=>c&&c.end&&c.reward):[];S.cdone=+S.cdone||0;S.sec=SEC.map((_,i)=>{const o=(S.sec&&S.sec[i])||{};return{u:!!o.u,b:[0,1,2].map(j=>Math.max(0,Math.floor(+(o.b&&o.b[j])||0))),r:Math.max(0,+o.r||0)}});S.res=RES.map((_,i)=>!!(S.res&&S.res[i]));S.fr=+S.fr||0;S.t0=+S.t0||0;if(!S.wq||!Array.isArray(S.wq.q))S.wq=null;
+S.bd=(S.bd&&S.bd.d>=1&&S.bd.d<=31&&S.bd.m>=1&&S.bd.m<=12)?{d:+S.bd.d,m:+S.bd.m,set:+S.bd.set||0}:null;S.bclaim=+S.bclaim||0;S.spin=+S.spin||0;S.wheel=+S.wheel||0;S.perf=+S.perf||0;S.knT=+S.knT||0;S.kiwiT=+S.kiwiT||0;S.kiwiD=+S.kiwiD||0;S.cbT=+S.cbT||0;S.cbM=+S.cbM||1;S.ccT=+S.ccT||0;S.ccM=+S.ccM||1;S.xpb=+S.xpb||0;S.story=+S.story||0;S.rainT=+S.rainT||0;S.rainBest=+S.rainBest||0;if(!S.codes||typeof S.codes!=='object')S.codes={};S.bn=+S.bn||0;S.ls=+S.ls||0;S.lday=+S.lday||0;S.bu=+S.bu||0;S.sp=SEC.map((_,i)=>Math.min(2.2,Math.max(.4,+(S.sp&&S.sp[i])||1)));
+let frenzyUntil=0,combo=0,lastClick=0,ev=null,bst={p:0,c:0,cd:[0,0,0]};
+let NOTE=0;try{NOTE=+localStorage.getItem('empire-note')||0}catch(e){}
+const names=["","k","M","Md","Bn","Brd"];
+function fmt(n){
+  if(NOTE&&n>=1e6)return n.toExponential(2).replace('.',',').replace('e+','e');
+  if(n<1000)return n<10&&n%1?n.toFixed(1).replace('.',','):Math.floor(n)+'';
+  const i=Math.min(Math.floor(Math.log10(n)/3),5);
+  if(n>=1e18)return n.toExponential(2).replace('.',',').replace('e+','e');
+  return (n/Math.pow(1000,i)).toFixed(2).replace('.',',')+' '+names[i];
+}
+const cost=i=>Math.ceil(GENS[i][3]*Math.pow(GR,S.g[i]));
+const mult=t=>UPS.reduce((m,u,i)=>S.u[i]&&u[4]===t?m*u[5]:m,1);
+const bonus=()=>(1+.05*S.stars)*(1+.01*Object.keys(S.ach).length)*(1+.08*S.dep[0])*(1+.03*S.dep[6])*(1+.25*S.fr)*resM('p')*(1+.005*plv())*(Date.now()<S.kiwiT?100:1)*(Date.now()<S.cbT?S.cbM:1)*(1+.03*coLvl())*acqM()*Math.pow(1.15,S.sec.filter(x=>x.u).length);
+const cps=()=>GENS.reduce((s,g,i)=>s+S.g[i]*g[4]*Math.pow(2,tier(S.g[i])),0)*PACE*mult('p')*bonus()*(Date.now()<frenzyUntil?7:1)*(ev&&ev.t==='rush'&&Date.now()<ev.until?2:1)*(ev&&ev.t==='strike'&&Date.now()<ev.until?.5:1)*(Date.now()<bst.p?2:1);
+const clickVal=()=>(1+cps()*(S.su[2]?.05:.01))*mult('c')*resM('c')*(Date.now()<S.ccT?S.ccM:1)*(1+Math.min(combo,60)/30)*(ev&&ev.t==='crit'&&Date.now()<ev.until?3:1)*(Date.now()<bst.c?5:1);
+function toast(m,ms=2200){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms)}
+function add(v){S.n+=v;S.tot+=v}
+
+let BUY=1;
+function plan(i){
+  const n=S.g[i];let c=0,k=0;
+  if(BUY){for(;k<BUY;k++)c+=Math.ceil(GENS[i][3]*Math.pow(GR,n+k)*Math.max(.6,1-.02*S.dep[1])*resM('g'));return{k,c,ok:S.n>=c}}
+  for(;k<500;k++){const nc=Math.ceil(GENS[i][3]*Math.pow(GR,n+k)*Math.max(.6,1-.02*S.dep[1])*resM('g'));if(c+nc>S.n){if(k===0)c=nc;break}c+=nc}
+  return{k:k||1,c,ok:k>0};
+}
+// boutique
+const gensEl=$('gens'),upsEl=$('ups');
+const gRef=GENS.map((g,i)=>{
+  const b=document.createElement('button');b.className='item';
+  b.innerHTML=`<span class="ic">${g[0]}</span><span class="tx"><b>${g[1]}</b><small>${g[2]} · <span class="pr"></span>/s</small></span><span><span class="own"></span><div class="cost"></div></span>`;
+  b.onclick=()=>{const p=plan(i);if(p.ok){S.n-=p.c;S.g[i]+=p.k;dqAdd('buy',p.k);beep(520,.1);paint()}};
+  gensEl.appendChild(b);
+  return {b,own:b.querySelector('.own'),cost:b.querySelector('.cost'),pr:b.querySelector('.pr')};
+});
+const uRef=UPS.map((u,i)=>{
+  const b=document.createElement('button');b.className='item';
+  b.innerHTML=`<span class="ic">${u[0]}</span><span class="tx"><b>${u[1]}</b><small>${u[2]}</small></span><span class="cost">${fmt(u[3])}</span>`;
+  b.onclick=()=>{if(!S.u[i]&&S.n>=u[3]){S.n-=u[3];S.u[i]=true;paint()}};
+  upsEl.appendChild(b);return b;
+});
+function paint(){
+  $('count').textContent=fmt(Math.floor(S.n))+(S.n<2?' baguette':' baguettes');
+  const c=cps();
+  $('cps').textContent=fmt(c)+' par seconde';
+  const left=frenzyUntil-Date.now();
+  $('boost').textContent=left>0?`🔥 Frénésie x4 : ${Math.ceil(left/1000)} s`:'';
+  document.title=Math.floor(S.n)>0?`${fmt(Math.floor(S.n))} 🥖 Empire Infini`:'Empire Infini';
+  GENS.forEach((g,i)=>{const r=gRef[i],p=plan(i);
+    r.own.textContent=S.g[i]||'';r.cost.textContent=(p.k>1?'×'+p.k+' · ':'')+fmt(p.c);r.pr.textContent=fmt(g[4]*PACE*mult('p')*bonus()*Math.pow(2,tier(S.g[i])));r.b.disabled=!p.ok});
+  UPS.forEach((u,i)=>{const b=uRef[i];
+    if(S.u[i]){b.style.display='none';return}
+    b.disabled=S.n<u[3]});
+}
+
+// clic
+function floatText(x,y,t){const f=document.createElement('div');f.className='f';f.textContent=t;f.style.left=x+'px';f.style.top=y+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),800)}
+$('bag').addEventListener('pointerdown',e=>{
+  const nw=performance.now();combo=(nw-lastClick<650)?Math.min(combo+1,60):0;lastClick=nw;
+  const v=clickVal();add(v);S.clk++;dqAdd('clk',1);beep(300+Math.min(combo,60)*8,.05);
+  floatText(e.clientX-14+(Math.random()*30-15),e.clientY-30,'+'+fmt(v));
+  paint();
+});
+$('bag').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat){add(clickVal());S.clk++;dqAdd('clk',1);paint()}}});
+
+// croissant doré
+function goldenLater(){setTimeout(golden,(45000+Math.random()*45000)*(S.su[0]?.5:1)*Math.max(.6,1-.04*S.dep[3]))}
+function golden(){
+  if(document.hidden){return goldenLater()}
+  const g=document.createElement('button');g.id='gold';g.textContent='🥐';g.setAttribute('aria-label','Croissant doré');
+  g.style.left=(10+Math.random()*70)+'vw';g.style.top=(15+Math.random()*60)+'vh';
+  const gone=setTimeout(()=>{g.remove();goldenLater()},S.su[5]?20000:12000);
+  g.onclick=()=>{
+    clearTimeout(gone);g.remove();S.gc=(S.gc||0)+1;beep(1000,.2);vib(30);dqAdd('gold',1);
+    if(Math.random()<.5){const fd=S.su[4]?40:20;frenzyUntil=Date.now()+fd*1000;toast(`Croissant doré : frénésie x4 pendant ${fd} s !`)}
+    else{const v=Math.max(13,cps()*45);add(v);toast(`Croissant doré : +${fmt(v)} baguettes !`)}
+    paint();goldenLater();
+  };
+  document.body.appendChild(g);
+}
+setTimeout(golden,25000);
+
+// boucle et sauvegarde
+let last=performance.now();
+setInterval(()=>{const now=performance.now(),dt=(now-last)/1000;last=now;const gain=cps()*dt;S.time+=dt;secTick(dt);add(gain);if(S.dep[4])add(S.n*.00002*S.dep[4]*dt);autoT+=dt;if(autoT>3){autoT=0;auto()}dqAdd('prod',gain);if(!S.dq||S.dq.day!==dayNum())newDaily();if(!S.wq||S.wq.week!==weekNum())newWeekly();if(now-lastClick>700)combo=0;checkAch();paint()},100);
+function save(){if(window.__noSave)return;S.t=Date.now();try{localStorage.setItem('baguette-save',JSON.stringify(S))}catch(e){}}
+setInterval(save,5000);addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+
+// progression hors ligne (8 h max)
+const away=Math.min((Date.now()-S.t)/1000,((S.su[1]?24:8)+2*S.dep[2])*3600);
+secTick(away>30?away:0);
+if(away>30&&cps()>0){const v=cps()*away*.5;add(v);setTimeout(()=>toast(`Pendant ton absence, tes boulangers ont fait ${fmt(v)} baguettes`,4000),600)}
+
+// succès
+const ACH=[];
+[1e3,1e5,1e7,1e9,1e11,1e13,1e15,1e18].forEach(v=>ACH.push({id:'t'+v,n:`Produire ${fmt(v)} baguettes`,ok:()=>S.tot>=v}));
+[100,1000,10000,100000].forEach(v=>ACH.push({id:'c'+v,n:`${fmt(v)} clics`,ok:()=>S.clk>=v}));
+GENS.forEach((g,i)=>ACH.push({id:'g'+i,n:`25 × ${g[1]}`,ok:()=>S.g[i]>=25}));
+[1,5,25].forEach(v=>ACH.push({id:'s'+v,n:`${v} étoile${v>1?'s':''} Michelin`,ok:()=>S.stars>=v}));
+[1,10,50,200].forEach(v=>ACH.push({id:'gc'+v,n:`${v} croissant${v>1?'s':''} doré${v>1?'s':''}`,ok:()=>(S.gc||0)>=v}));
+[1,3,10].forEach(v=>ACH.push({id:'p'+v,n:`${v} prestige${v>1?'s':''}`,ok:()=>(S.pres||0)>=v}));
+[3,7,30].forEach(v=>ACH.push({id:'st'+v,n:`${v} jours de défis d'affilée`,ok:()=>S.streak>=v}));
+[6,9,12,15,18,21,24,27,30].forEach(v=>ACH.push({id:'co'+v,n:`Entreprise de rang ${v}`,ok:()=>coLvl()>=v}));
+ACH.push({id:'acqall',n:'Toutes les acquisitions',ok:()=>S.acq.every(Boolean)});
+[1,3,5,7,10].forEach(v=>ACH.push({id:'sec'+v,n:`${v} secteur${v>1?'s':''} d'activité lancé${v>1?'s':''}`,ok:()=>S.sec.filter(x=>x.u).length>=v}));
+[3,7,30].forEach(v=>ACH.push({id:'ls'+v,n:`${v} jours de connexion d'affilée`,ok:()=>S.ls>=v}));
+[10,50].forEach(v=>ACH.push({id:'bu'+v,n:`${v} boosts utilisés`,ok:()=>S.bu>=v}));
+ACH.push({id:'bday',n:"Fêter ton anniversaire",ok:()=>S.bn>=1});
+ACH.push({id:'acct',n:'Créer un compte',ok:()=>!!acct});
+[3,6,12].forEach(v=>ACH.push({id:'rs'+v,n:`${v} recherches terminées`,ok:()=>S.res.filter(Boolean).length>=v}));
+[1,3,10].forEach(v=>ACH.push({id:'fr'+v,n:`${v} franchise${v>1?'s':''} ouverte${v>1?'s':''}`,ok:()=>S.fr>=v}));
+[10,50].forEach(v=>ACH.push({id:'ct'+v,n:`${v} contrats honorés`,ok:()=>(S.cdone||0)>=v}));
+[1,10,50].forEach(v=>ACH.push({id:'wh'+v,n:`${v} tours de roue`,ok:()=>(S.wheel||0)>=v}));
+[1,10,50].forEach(v=>ACH.push({id:'pf'+v,n:`${v} pétrissage${v>1?'s':''} parfait${v>1?'s':''}`,ok:()=>(S.perf||0)>=v}));
+[1,10,50,200].forEach(v=>ACH.push({id:'hr'+v,n:`${v} h de jeu`,ok:()=>S.time>=v*3600}));
+[10,25,50,75,100,150].forEach(v=>ACH.push({id:'lv'+v,n:`Niveau ${v}`,ok:()=>plv()>=v}));
+[5,10,17,25].forEach(v=>ACH.push({id:'sty'+v,n:`Chapitre ${v} de l'histoire`,ok:()=>(S.story||0)>=v}));
+[20,50,100].forEach(v=>ACH.push({id:'rn'+v,n:`${v} prises à la pluie de baguettes`,ok:()=>(S.rainBest||0)>=v}));
+ACH.push({id:'allu',n:'Toutes les améliorations',ok:()=>S.u.every(Boolean)});
+GENS.forEach((g,i)=>ACH.push({id:'h'+i,n:`100 × ${g[1]}`,ok:()=>S.g[i]>=100}));
+function achInfo(a){
+  const m=/^([a-z]+)(\d*)$/.exec(a.id)||[],k=m[1],v=+m[2];let d=a.n,cur=0,tg=0;
+  switch(k){
+    case 't':d=`Produire ${fmt(v)} baguettes au total`;cur=S.tot;tg=v;break;
+    case 'c':d=`Cliquer ${fmt(v)} fois sur la baguette`;cur=S.clk;tg=v;break;
+    case 'g':d=`Posséder 25 × ${GENS[v][1]}`;cur=S.g[v];tg=25;break;
+    case 'h':d=`Posséder 100 × ${GENS[v][1]}`;cur=S.g[v];tg=100;break;
+    case 's':d=`Avoir ${v} étoile${v>1?'s':''} Michelin (onglet Prestige)`;cur=S.stars;tg=v;break;
+    case 'gc':d=`Attraper ${v} croissant${v>1?'s':''} doré${v>1?'s':''} 🥐`;cur=S.gc||0;tg=v;break;
+    case 'p':d=`Faire ${v} prestige${v>1?'s':''}`;cur=S.pres||0;tg=v;break;
+    case 'st':d=`Réussir les 3 défis du jour ${v} jours d'affilée`;cur=S.streak;tg=v;break;
+    case 'sec':d=`Lancer ${v} secteur${v>1?'s':''} d'activité (onglet Secteurs)`;cur=S.sec.filter(x=>x.u).length;tg=v;break;
+    case 'ct':d=`Honorer ${v} contrats entreprises`;cur=S.cdone||0;tg=v;break;
+    case 'co':d=`Atteindre le rang d'entreprise ${v} (onglet Entreprise)`;cur=coLvl();tg=v;break;
+    case 'allu':d='Acheter toutes les améliorations';cur=S.u.filter(Boolean).length;tg=S.u.length;break;
+    case 'ls':d=`Te connecter ${v} jours d'affilée et récupérer le cadeau du jour`;cur=S.ls;tg=v;break;
+    case 'bu':d=`Utiliser ${v} boosts (onglet Jeu)`;cur=S.bu;tg=v;break;
+    case 'bday':d="Fêter ton anniversaire dans le jeu (onglet Profil)";cur=S.bn;tg=1;break;
+    case 'acct':d='Créer un compte avec pseudo et code secret (onglet Profil)';cur=acct?1:0;tg=1;break;
+    case 'wh':d=`Tourner la roue du jour ${v} fois (🎡 à gauche de l'écran)`;cur=S.wheel||0;tg=v;break;
+    case 'pf':d=`Réussir ${v} pétrissage${v>1?'s':''} parfait${v>1?'s':''} (🥖 à gauche de l'écran)`;cur=S.perf||0;tg=v;break;
+    case 'hr':d=`Jouer ${v} heure${v>1?'s':''}`;cur=S.time/3600;tg=v;break;
+    case 'sty':d=`Terminer le chapitre ${v} de l'histoire (onglet Jeu)`;cur=S.story||0;tg=v;break;
+    case 'rn':d=`Attraper ${v} baguettes en une seule pluie (🌧️ à gauche, niveau 20)`;cur=S.rainBest||0;tg=v;break;
+    case 'lv':d=`Atteindre le niveau ${v} (le temps de jeu, les clics, les défis et les succès donnent de l'expérience)`;cur=plv();tg=v;break;
+    case 'rs':d=`Terminer ${v} recherches (onglet Entreprise)`;cur=S.res.filter(Boolean).length;tg=v;break;
+    case 'fr':d=`Ouvrir ${v} franchise${v>1?'s':''} (onglet Prestige)`;cur=S.fr;tg=v;break;
+    case 'acqall':d='Racheter toutes les entreprises concurrentes (onglet Entreprise)';cur=S.acq.filter(Boolean).length;tg=S.acq.length;break;
+  }
+  return `${S.ach[a.id]?'✅ Réussi':'🔒 À faire'} : ${d}. ${tg?'Progression : '+fmt(Math.min(cur,tg))+' / '+fmt(tg)+'. ':''}Récompense : +1 % de production.`;
+}
+const badges=ACH.map(a=>{const d=document.createElement('button');d.className='badge';d.textContent='🏆';d.setAttribute('aria-label',a.n);
+  d.onclick=()=>{$('achinfo').textContent=achInfo(a);badges.forEach(b=>b.classList.remove('sel'));d.classList.add('sel')};
+  $('ach').appendChild(d);return d});
+function checkAch(){ACH.forEach(a=>{if(!S.ach[a.id]&&a.ok()){S.ach[a.id]=1;beep(880,.25);toast('🏆 Succès : '+a.n+' (+1 % de production)',3000)}})}
+// étoiles Michelin (prestige)
+const pGain=()=>Math.max(0,Math.floor(Math.sqrt((S.tot-S.t0)/1e11))-S.stars);
+$('pres').onclick=()=>{
+  const g=pGain();if(g<1)return;
+  if(!confirm(`Décrocher ${g} étoile${g>1?'s':''} ? Tes boulangers et améliorations repartent à zéro, mais tu gagnes +${g*5} % de production pour toujours.`))return;
+  S.stars+=g;S.pres++;S.n=0;S.g=GENS.map(()=>0);if(S.su[3]){S.g[0]=10;S.g[1]=10;S.g[2]=10}if(S.su[6])S.n=1e6;S.u=UPS.map(()=>false);frenzyUntil=0;
+  uRef.forEach(b=>b.style.display='');save();paint();toast(`⭐ ${g} étoile${g>1?'s':''} ! Production +${S.stars*5} % au total`,3500);
+};
+const free=()=>S.stars-SU.reduce((a,u,i)=>S.su[i]?a+u[3]:a,0);
+const suEls=SU.map((u,i)=>{const b=document.createElement('button');b.className='item';
+  b.innerHTML=`<span class="ic">${u[0]}</span><span class="tx"><b>${u[1]}</b><small>${u[2]}</small></span><span class="cost">${u[3]} ⭐</span>`;
+  b.onclick=()=>{if(!S.su[i]&&free()>=u[3]){S.su[i]=true;save();paint();toast('Bonus permanent : '+u[1])}};
+  $('su').appendChild(b);return b});
+function suPaint(){const f=free();
+  SU.forEach((u,i)=>{const b=suEls[i];b.disabled=S.su[i]||f<u[3];b.querySelector('.cost').textContent=S.su[i]?'Acquis ✓':u[3]+' ⭐'});
+  $('sufree').textContent=f+' étoile'+(f>1?'s':'')+' à dépenser'}
+const dayNum=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+const DQN={clk:'Clique {n} fois',buy:'Achète {n} boulangers',gold:'Attrape {n} croissant doré',prod:'Produis {n} baguettes'};
+function newDaily(){
+  const d=dayNum(),c=cps(),lvl=d%3;
+  if(S.lastAll<d-1)S.streak=0;
+  const sizes={clk:[300,600,1000],buy:[10,20,40],gold:[1,2,2]};
+  S.dq={day:d,all:false,q:['clk','buy',d%2?'gold':'prod'].map(t=>({t,p:0,done:false,n:t==='prod'?Math.max(2000,Math.round(c*1800)):sizes[t][lvl]}))};
+}
+function dqAdd(t,k){
+  wqAdd(t,k);
+  if(!S.dq)return;
+  S.dq.q.forEach(q=>{if(q.t!==t||q.done)return;q.p+=k;
+    if(q.p>=q.n){q.p=q.n;q.done=true;const r=Math.max(500,cps()*300);add(r);toast(`✅ Défi réussi : +${fmt(r)} baguettes`,3000)}});
+  if(!S.dq.all&&S.dq.q.every(q=>q.done)){
+    S.dq.all=true;wqAdd('days',1);S.streak=(S.lastAll===S.dq.day-1)?S.streak+1:1;S.lastAll=S.dq.day;
+    frenzyUntil=Date.now()+60000;
+    setTimeout(()=>toast(`🔥 Tous les défis du jour ! Série : ${S.streak} jour${S.streak>1?'s':''}. Frénésie 60 s !`,4000),3100);
+  }
+}
+function dqPaint(){
+  if(S.dq){
+    setH('dq',S.dq.q.map(q=>`<div class="dqr${q.done?' ok':''}"><span>${q.done?'✅':'🎯'} ${DQN[q.t].replace('{n}',fmt(q.n))}</span><i><b style="width:${Math.min(100,q.p/q.n*100)}%"></b></i></div>`).join(''));
+    const st=S.lastAll>=S.dq.day-1?S.streak:0;
+    $('dqs').textContent=st?`🔥 série de ${st} jour${st>1?'s':''}`:'';
+  }
+  if(S.wq)setH('wq',S.wq.q.map(q=>`<div class="dqr${q.done?' ok':''}"><span>${q.done?'✅':'🗓️'} ${WQN[q.t].replace('{n}',fmt(q.n))}</span><i><b style="width:${Math.min(100,q.p/q.n*100)}%"></b></i></div>`).join(''));
+  if(ev&&Date.now()<ev.until&&!$('boost').textContent)$('boost').textContent=EVN[ev.t]+' : '+Math.ceil((ev.until-Date.now())/1000)+' s';
+  $('combo').textContent=combo>=5?`Combo x${(1+Math.min(combo,60)/30).toFixed(1).replace('.',',')} !`:'';
+}
+const weekNum=()=>Math.floor((dayNum()+3)/7);
+const WQN={prod:'Produis {n} baguettes cette semaine',ctr:'Honore {n} contrats entreprises',gold:'Attrape {n} croissants dorés',days:'Réussis les 3 défis du jour {n} fois'};
+function newWeekly(){const c=cps();
+  S.wq={week:weekNum(),all:false,q:[{t:'prod',n:Math.max(1e4,Math.round(c*43200))},{t:'ctr',n:5},{t:'gold',n:6},{t:'days',n:3}].map(q=>({t:q.t,n:q.n,p:0,done:false}))}}
+function wqAdd(t,k){
+  if(!S.wq)return;
+  S.wq.q.forEach(q=>{if(q.t!==t||q.done)return;q.p+=k;
+    if(q.p>=q.n){q.p=q.n;q.done=true;const r=Math.max(5000,cps()*3600);add(r);toast(`🗓️ Défi de la semaine réussi : +${fmt(r)} baguettes`,3500)}});
+  if(!S.wq.all&&S.wq.q.every(q=>q.done)){S.wq.all=true;const r=Math.max(20000,cps()*14400);add(r);frenzyUntil=Date.now()+120000;
+    setTimeout(()=>toast(`🏅 Semaine parfaite ! +${fmt(r)} baguettes et frénésie de 2 min`,4500),3700)}
+}
+let ac;
+function beep(f=440,d=.08,v=.05){
+  if(!S.snd)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();
+    o.type='triangle';o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);
+    o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}
+}
+const EVN={rush:'🚀 Heure de pointe : production x2',crit:'💥 Coup de génie : clics x3',strike:'✊ Grève : production divisée par 2'};
+(function evLoop(){setTimeout(()=>{
+  const r=Math.random();
+  if(r<.15){const v=Math.max(500,cps()*120);add(v);toast(`🏛️ Subvention publique : +${fmt(v)} baguettes !`,3500);beep(900,.3)}
+  else if(r<.27){const l=S.n*.03*Math.max(0,1-.1*S.dep[7]);S.n-=l;toast(`🧾 Contrôle fiscal : −${fmt(l)} baguettes`,3500);beep(200,.3)}
+  else if(r<.33){S.px=Math.max(20,S.px*.6);toast('📉 Krach boursier : le cours chute de 40 % !',4000);beep(200,.3)}
+  else if(r<.39){S.px=Math.min(400,S.px*1.5);toast('📈 Boom boursier : le cours bondit de 50 % !',4000);beep(900,.3)}
+  else if(r<.45){while(offers.length<3)offers.push(newOffer());toast("🎪 Salon des entreprises : de nouveaux contrats t'attendent !",4000);beep(700,.3)}
+  else{const k=r<.55?'rush':r<.8?'crit':'strike';ev={t:k,until:Date.now()+30000};toast(EVN[k]+' pendant 30 s !',3500);beep(k==='strike'?220:660,.3)}
+  evLoop()},(150+Math.random()*150)*1000)})();
+
+// classement mondial
+const LB_URL='/.netlify/functions/leaderboard';
+const okName=n=>/^[\p{L}\p{N} _-]{3,16}$/u.test(n);
+async function lbRefresh(){
+  const msg=$('lbmsg'),box=$('lb');
+  try{
+    if(S.name)await fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:S.pid,name:S.name,score:S.tot,stars:S.stars})});
+    const r=await fetch(LB_URL+'?id='+encodeURIComponent(S.pid),{cache:'no-store'});
+    if(!r.ok)throw 0;const d=await r.json();if(!Array.isArray(d.top))throw 0;
+    box.innerHTML='';
+    d.top.slice(0,10).forEach((e,i)=>{const row=document.createElement('div');row.className='dqr';
+      row.textContent=`${i+1}. ${e.name} · ${fmt(e.score)} 🥖${e.stars?' · ⭐'+e.stars:''}`;box.appendChild(row)});
+    msg.textContent=(d.me?`Ton rang : n°${d.me.rank} sur ${d.total}. `:S.name?'':'Choisis un pseudo pour entrer au classement. ')+'Classement selon le total de baguettes produites.';
+  }catch(e){msg.textContent='Classement indisponible pour le moment.'}
+}
+$('pseudo').value=S.name;
+$('pseudoOk').onclick=()=>{
+  const n=$('pseudo').value.trim();
+  if(!okName(n))return toast('Pseudo : 3 à 16 caractères (lettres, chiffres, espaces, - et _)',3500);
+  S.name=n;save();toast('Pseudo enregistré : '+n);lbRefresh();
+};
+$('lbr').onclick=lbRefresh;
+setTimeout(lbRefresh,2500);
+setInterval(()=>{if(S.name&&!document.hidden)lbRefresh()},90000);
+const SK=[["🥖","Baguette classique","Gratuit",()=>true],["🥐","Croissant","1 000 clics",()=>S.clk>=1000],["🍞","Pain de mie","1 milliard produit",()=>S.tot>=1e9],["🥨","Bretzel","10 croissants dorés",()=>(S.gc||0)>=10],["🥯","Bagel","3 étoiles Michelin",()=>S.stars>=3],["🧁","Cupcake","7 jours de défis",()=>S.streak>=7],["🍕","Pizza","10 étoiles Michelin",()=>S.stars>=10],["👑","Baguette royale","40 succès",()=>Object.keys(S.ach).length>=40],
+ ["🐉","Dragon de pain","Rang d'entreprise 12",()=>coLvl()>=12],["🚀","Fusée boulangère","3 secteurs lancés",()=>S.sec.filter(x=>x.u).length>=3],
+ ["🦄","Licorne","5 recherches",()=>S.res.filter(Boolean).length>=5],["🌈","Arc-en-ciel","1 franchise",()=>S.fr>=1],["🛸","Soucoupe","Rang d'entreprise 21",()=>coLvl()>=21],["🌟","Pain divin","Rang d'entreprise 30",()=>coLvl()>=30],
+ ["🎂","Gâteau d'anniversaire","Fêter ton anniversaire",()=>S.bn>=1]];
+const skEls=SK.map((k,i)=>{const b=document.createElement('button');b.className='skb';b.textContent=k[0];b.title=k[1]+' : '+k[2];b.setAttribute('aria-label',k[1]);
+  b.onclick=()=>{if(S.sku[i]||k[3]()){S.sku[i]=1;S.skin=i;beep(700,.1);paint()}else toast('🔒 '+k[1]+' : '+k[2],2500)};
+  $('sk').appendChild(b);return b});
+function skPaint(){
+  let n=0;
+  SK.forEach((k,i)=>{if(k[3]())S.sku[i]=1;const u=!!S.sku[i];if(u)n++;skEls[i].classList.toggle('lock',!u);skEls[i].classList.toggle('sel',i===S.skin)});
+  if(!SK[S.skin]||!S.sku[S.skin])S.skin=0;
+  $('bag').textContent=SK[S.skin][0];$('skn').textContent=n+'/'+SK.length;
+}
+$('gift').onclick=()=>{if(S.gift===dayNum())return;S.ls=(S.lday===dayNum()-1)?S.ls+1:1;S.lday=dayNum();const r=Math.max(1000,cps()*1800*Math.min(3,1+.1*S.ls));S.gift=dayNum();add(r);beep(900,.3);toast(`🎁 Cadeau du jour (${S.ls} jour${S.ls>1?'s':''} de suite) : +${fmt(r)} baguettes`,3500);paint()};
+function extraPaint(){
+  $('gift').style.display=S.gift===dayNum()?'none':'';
+  const h=Math.floor(S.time/3600),m=Math.floor(S.time%3600/60);
+  setH('stat',`Temps de jeu : ${h} h ${m} min<br>Total produit : ${fmt(S.tot)} baguettes<br>Clics : ${fmt(S.clk)}<br>Croissants dorés : ${S.gc||0}<br>Étoiles Michelin : ${S.stars} · Prestiges : ${S.pres||0}`);
+}
+const COT=[[0,'Artisan boulanger'],[3,'Petite entreprise'],[6,'PME'],[9,'ETI'],[12,'Groupe national'],[15,'Multinationale'],[18,'Empire du pain'],[21,'Maître du monde'],[24,'Seigneur galactique'],[27,"Maître de l'univers"],[30,'Divinité du pain']];
+function coLvl(){return Math.floor(Math.log10(S.tot+1))}
+function acqM(){return ACQ.reduce((m,a,i)=>S.acq[i]?m*a[4]:m,1)}
+const depAt=(i,n)=>Math.ceil(DEP[i][3]*Math.pow(2.2,n));
+const depCost=i=>depAt(i,S.dep[i]);
+const secAt=(i,j,n)=>Math.ceil(SEC[i][3][j][1]*Math.pow(GR,n));
+function bulk(costAt,owned,cap){
+  const lim=Math.min(cap-owned,BUY||500);let k=0,c=0;
+  if(BUY){for(;k<lim;k++)c+=costAt(owned+k);return{k,c,ok:k>0&&S.n>=c}}
+  for(;k<lim;k++){const nc=costAt(owned+k);if(c+nc>S.n)break;c+=nc}
+  if(k===0)return{k:1,c:costAt(owned),ok:false};
+  return{k,c,ok:true};
+}
+const mk=(host,ic,name,desc)=>{const b=document.createElement('button');b.className='item';
+  b.innerHTML=`<span class="ic">${ic}</span><span class="tx"><b>${name}</b><small>${desc}</small></span><span><span class="own"></span><div class="cost"></div></span>`;
+  $(host).appendChild(b);return b};
+const depEls=DEP.map((d,i)=>{const b=mk('dep',d[0],d[1],d[2]);
+  b.onclick=()=>{const p=bulk(n=>depAt(i,n),S.dep[i],d[4]);if(S.dep[i]<d[4]&&p.ok){S.n-=p.c;S.dep[i]+=p.k;beep(560,.1);paint()}};return b});
+const acqEls=ACQ.map((a,i)=>{const b=mk('acq',a[0],a[1],a[2]);
+  b.onclick=()=>{if(!S.acq[i]&&S.n>=a[3]){S.n-=a[3];S.acq[i]=true;beep(700,.2);toast('🏢 Acquisition : '+a[1]);paint()}};return b});
+const resEls=RES.map((r,i)=>{const b=mk('res',r[0],r[1],r[2]);
+  b.onclick=()=>{if(!S.res[i]&&S.n>=r[3]){S.n-=r[3];S.res[i]=true;beep(700,.2);toast('🔬 Recherche terminée : '+r[1]);paint()}};return b});
+const fGain=()=>Math.max(0,Math.floor(Math.sqrt(S.tot/1e24))-S.fr);
+$('fran').onclick=()=>{
+  const g=fGain();if(g<1)return;
+  if(!confirm(`Ouvrir ${g} franchise${g>1?'s':''} ? TOUT repart à zéro (étoiles, secteurs, entreprise, recherches…), mais tu gagnes +${g*25} % de production pour toujours. Tes succès, skins et pseudo sont conservés.`))return;
+  S.fr+=g;S.t0=S.tot;S.stars=0;S.pres=0;S.n=0;S.g=GENS.map(()=>0);S.u=UPS.map(()=>false);S.su=SU.map(()=>false);
+  S.dep=DEP.map(()=>0);S.acq=ACQ.map(()=>false);S.res=RES.map(()=>false);S.sec=SEC.map(()=>({u:false,b:[0,0,0],r:0}));S.inv=0;S.ct=[];frenzyUntil=0;
+  uRef.forEach(b=>b.style.display='');save();paint();toast(`🏬 ${g} franchise${g>1?'s':''} ! Production +${S.fr*25} % au total`,4000);
+};
+// boosts
+const BST=[["⏩","Turbo","Production x2 pendant 5 min",150,'p'],["👆","Doigts agiles","Clics x5 pendant 5 min",60,'c'],["🍀","Chance","Une fournée dorée immédiate",30,'g']];
+const bstCost=i=>Math.max(1000,Math.round(cps()*BST[i][3]));
+const bstEls=BST.map((b,i)=>{const e=mk('bst',b[0],b[1],b[2]);
+  e.onclick=()=>{const c=bstCost(i),now=Date.now();if(S.n<c||bst.cd[i]>now)return;
+    S.n-=c;bst.cd[i]=now+600000;S.bu++;
+    if(b[4]==='p')bst.p=now+300000;else if(b[4]==='c')bst.c=now+300000;
+    else{const v=Math.max(13,cps()*45);add(v);frenzyUntil=now+20000;toast(`🍀 Fournée dorée : +${fmt(v)} baguettes et frénésie !`,3000)}
+    beep(760,.15);paint()};return e});
+function bstPaint(){const now=Date.now();
+  BST.forEach((b,i)=>{const e=bstEls[i],c=bstCost(i),cd=Math.ceil((bst.cd[i]-now)/1000);
+    const act=b[4]==='p'?bst.p-now:b[4]==='c'?bst.c-now:0;
+    e.querySelector('.own').textContent=act>0?Math.ceil(act/1000)+' s':'';
+    e.querySelector('.cost').textContent=cd>0?'Prêt dans '+cd+' s':fmt(c);e.disabled=cd>0||S.n<c})}
+// anniversaire
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const bdDate=y=>{let t=new Date(y,S.bd.m-1,S.bd.d);if(t.getMonth()!==S.bd.m-1)t=new Date(y,S.bd.m-1,28);return t};
+const bdToday=()=>{if(!S.bd)return false;const n=new Date(),t=bdDate(n.getFullYear());return t.getDate()===n.getDate()&&t.getMonth()===n.getMonth()};
+function bdDays(){const n=new Date(),t0=new Date(n.getFullYear(),n.getMonth(),n.getDate());let t=bdDate(n.getFullYear());if(t<t0)t=bdDate(n.getFullYear()+1);return Math.round((t-t0)/864e5)}
+$('bdD').innerHTML=Array.from({length:31},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+$('bdM').innerHTML=MOIS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+if(S.bd){$('bdD').value=S.bd.d;$('bdM').value=S.bd.m}
+$('bdOk').onclick=()=>{
+  const d=+$('bdD').value,m=+$('bdM').value;
+  if(S.bd&&dayNum()-S.bd.set<365)return toast('Ton anniversaire est déjà enregistré (modifiable après 1 an)',3500);
+  if(new Date(2024,m-1,d).getMonth()!==m-1)return toast('Cette date n\'existe pas',2500);
+  if(!confirm(`Enregistrer le ${d} ${MOIS[m-1]} ? Tu ne pourras plus le modifier avant 1 an.`))return;
+  S.bd={d,m,set:dayNum()};save();toast('🎂 Anniversaire enregistré !');paint();
+};
+$('bday').onclick=()=>{
+  const y=new Date().getFullYear();if(!bdToday()||S.bclaim===y)return;
+  const r=Math.max(1e7,cps()*86400);add(r);S.bclaim=y;S.bn++;S.sku[SK.length-1]=1;frenzyUntil=Date.now()+300000;
+  beep(1000,.4);toast(`🎂 Joyeux anniversaire ! +${fmt(r)} baguettes, frénésie de 5 min et un skin gâteau`,6000);paint();
+};
+function bdPaint(){
+  const y=new Date().getFullYear();
+  $('bday').style.display=(bdToday()&&S.bclaim!==y)?'':'none';
+  $('bdTxt').textContent=!S.bd?"Entre ton jour et ton mois d'anniversaire : un très gros cadeau t'attendra le jour J (pas besoin de l'année).":
+    `Ton anniversaire : ${S.bd.d} ${MOIS[S.bd.m-1]}. `+(bdToday()?(S.bclaim===y?'🎉 Joyeux anniversaire ! Cadeau déjà récupéré.':'🎉 Joyeux anniversaire ! Ton cadeau t\'attend à gauche.'):`Dans ${bdDays()} jour${bdDays()>1?'s':''}.`);
+}
+// compte (pseudo + code secret, sans e-mail)
+const ACC_URL='/.netlify/functions/account';
+let acct=null;try{acct=JSON.parse(localStorage.getItem('empire-acct'))}catch(e){}
+async function accCall(action,name,secret,data){
+  const r=await fetch(ACC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name,secret,data})});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(j.error||'Serveur de comptes indisponible');
+  return j;
+}
+function accUI(){$('accOut').style.display=acct?'none':'';$('accIn').style.display=acct?'':'none';$('accWho').textContent=acct?'Connecté : '+acct.name:'';$('accs').textContent=acct?'✅':''}
+const snap=()=>{save();return JSON.parse(JSON.stringify(S))};
+async function accSync(){
+  if(!acct)return;
+  try{await accCall('save',acct.name,acct.secret,snap());$('accMsg').textContent='Sauvegardé dans le cloud à '+new Date().toLocaleTimeString('fr-FR')+'.'}
+  catch(e){$('accMsg').textContent='Sauvegarde cloud impossible : '+e.message}
+}
+function h53(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)}
+function kiwi(n,sec){
+  if(codes2(n,sec))return true;
+  if(h53(n.trim().toLowerCase()+'|'+sec)!==6852887739732395)return false;
+  $('accSec').value='';
+  if(S.kiwiD===dayNum()){toast("🥝 Tu as déjà utilisé ton bonus secret aujourd'hui. Reviens demain !",4500);return true}
+  S.kiwiD=dayNum();S.kiwiT=Date.now()+300000;beep(1000,.4);save();
+  toast("🥝 FÉLICITATIONS ! Tu as trouvé le code secret : production x100 pendant 5 minutes, profites-en !",9000);paint();return true;
+}
+$('accReg').onclick=async()=>{
+  const n=$('accName').value.trim(),sec=$('accSec').value;if(kiwi(n,sec))return;
+  if(!okName(n))return toast('Pseudo : 3 à 16 caractères (lettres, chiffres, espaces, - et _)',3500);
+  if(sec.length<6)return toast('Code secret : 6 caractères minimum',3000);
+  try{
+    const d=snap();d.name=n;await accCall('register',n,sec,d);
+    S.name=n;$('pseudo').value=n;acct={name:n,secret:sec};
+    try{localStorage.setItem('empire-acct',JSON.stringify(acct))}catch(e){}
+    save();accUI();$('accMsg').textContent="Compte créé ! Note bien ton code secret : il ne peut pas être récupéré.";toast('👤 Compte créé : '+n,3500);lbRefresh();
+  }catch(e){toast(e.message,4000)}
+};
+$('accLog').onclick=async()=>{
+  const n=$('accName').value.trim(),sec=$('accSec').value;if(kiwi(n,sec))return;
+  if(!n||!sec)return toast('Entre ton pseudo et ton code secret',3000);
+  try{
+    const j=await accCall('login',n,sec);
+    if(j.data&&j.data.g){
+      if(!confirm('Charger la partie de ce compte ? Elle remplacera la partie de cet appareil.'))return;
+      window.__noSave=true;
+      try{localStorage.setItem('baguette-save',JSON.stringify(j.data));localStorage.setItem('empire-acct',JSON.stringify({name:j.name,secret:sec}))}catch(e){}
+      location.reload();return;
+    }
+    acct={name:j.name,secret:sec};try{localStorage.setItem('empire-acct',JSON.stringify(acct))}catch(e){}
+    accUI();accSync();toast('Connecté : ta partie actuelle sera sauvegardée sur ce compte',3500);
+  }catch(e){toast(e.message,4000)}
+};
+$('accSave').onclick=accSync;
+$('accOutBtn').onclick=()=>{if(!confirm('Se déconnecter de ce compte sur cet appareil ?'))return;acct=null;try{localStorage.removeItem('empire-acct')}catch(e){}accUI()};
+accUI();
+setInterval(()=>{if(acct&&!document.hidden)accSync()},60000);
+// --- niveaux du joueur et déblocages ---
+const GATE=[['semaine',10,'Défis de la semaine'],['défis',5,'Défis du jour'],['boosts',15,'Boosts'],['mon entreprise',50,'Mon entreprise'],['recherche',55,'Recherche'],['acquisitions',65,'Acquisitions'],['contrats',60,'Contrats entreprises'],['bourse',70,'Bourse du pain'],['secteurs',60,"Secteurs d'activité"],['boutique des étoiles',55,'Étoiles Michelin'],['étoiles',55,'Étoiles Michelin'],['franchise',100,'Franchise']];
+const UNL=[...new Map(GATE.map(g=>[g[2],g[1]])).entries()].map(([n,l])=>[l,n]).concat([[8,'Roue du jour'],[12,'Pétrissage'],[20,'Pluie de baguettes']]).sort((a,b)=>a[0]-b[0]);
+function xpNeed(L){return .545*Math.pow(L,2.2)}
+function xpNow(){return (S.time||0)/60+(S.clk||0)/30+Object.keys(S.ach||{}).length*10+(S.cdone||0)*3+(S.wheel||0)*5+(S.perf||0)*10+(S.pres||0)*60+(S.fr||0)*600+(S.xpb||0)+(S.story||0)*20}
+function plv(){return Math.max(1,Math.floor(Math.pow(xpNow()/.545,1/2.2)))}
+let lastLv=null;
+function lvPaint(){
+  const L=plv();
+  if(lastLv===null)lastLv=L;
+  if(L>lastLv){const nu=UNL.filter(u=>u[0]>lastLv&&u[0]<=L).map(u=>u[1]);
+    toast(`⬆️ Niveau ${L} !`+(nu.length?` Débloqué : ${nu.join(', ')}`:''),4500);beep(880,.3);vib(60);lastLv=L}
+  const xp=xpNow(),lo=xpNeed(L),hi=xpNeed(L+1),f=Math.max(0,Math.min(1,(xp-lo)/(hi-lo)));
+  $('lvxp').textContent=`Expérience : ${fmt(Math.max(0,Math.floor(xp-lo)))} / ${fmt(Math.ceil(hi-lo))} (temps de jeu, clics, défis, succès…)`;
+  $('lvn').textContent='Niveau '+L+' · '+PT.filter(t=>L>=t[0]).pop()[1];$('lvbar').style.width=(f*100)+'%';
+  const nx=UNL.find(u=>u[0]>L);$('lvnext').textContent=nx?`· prochain : ${nx[1]} (niv. ${nx[0]})`:'· tout est débloqué';
+}
+const PT=[[1,'Marmiton'],[10,'Apprenti boulanger'],[20,'Boulanger'],[30,'Chef de fournil'],[40,'Maître boulanger'],[50,'Directeur'],[60,'PDG'],[75,'Magnat du pain'],[100,'Légende vivante'],[150,'Divinité du pain']];
+function vib(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+const STORY=[
+ ["Premier levain","Tout commence par un petit tas de farine. Pétris tes premières baguettes !",()=>S.clk,50,"Cliquer 50 fois"],
+ ["Un coup de main","Un apprenti frappe à la porte du fournil. Engage-le.",()=>S.g[0],1,"Embaucher 1 apprenti"],
+ ["Le four familial","Il faut du feu pour cuire du pain.",()=>S.g[1],5,"Acheter 5 fours à pain"],
+ ["La chance sourit","Un croissant doré passe par là. Attrape-le !",()=>S.gc||0,1,"Attraper 1 croissant doré"],
+ ["Ouverture","Les clients font la queue devant ta boulangerie.",()=>S.g[2],10,"Posséder 10 boulangeries"],
+ ["La régularité","Un bon boulanger travaille chaque jour.",()=>S.streak,1,"Réussir les 3 défis du jour"],
+ ["L'ère industrielle","Il est temps de voir grand.",()=>S.g[3],5,"Posséder 5 usines"],
+ ["Mille doigts","Tes mains deviennent légendaires.",()=>S.clk,1000,"Cliquer 1 000 fois"],
+ ["Premier million","Tout le quartier parle de toi.",()=>S.tot,1e6,"Produire 1 million de baguettes"],
+ ["La roue du destin","Tente ta chance, boulanger !",()=>S.wheel||0,1,"Tourner la roue du jour"],
+ ["Conquête spatiale","Tes fournils quittent la Terre.",()=>S.g[4],10,"Posséder 10 fournils spatiaux"],
+ ["Un milliard","Le monde entier mange ton pain.",()=>S.tot,1e9,"Produire 1 milliard de baguettes"],
+ ["Étoile montante","Un inspecteur du guide passe en cuisine.",()=>S.pres||0,1,"Décrocher une étoile Michelin"],
+ ["Grand patron","Tu diriges maintenant une vraie entreprise.",()=>S.dep.reduce((a,b)=>a+b,0),10,"Monter les départements (10 niveaux en tout)"],
+ ["Diversification","Le pain ne suffit plus à ton appétit.",()=>S.sec.filter(x=>x.u).length,1,"Lancer un secteur d'activité"],
+ ["Empire","Plus rien ne peut t'arrêter.",()=>S.tot,1e15,"Produire 10^15 baguettes"],
+ ["Franchise mondiale","Ta légende s'étend sur toute la planète.",()=>S.fr,1,"Ouvrir une franchise"],
+ ["Maître du pain","Ton nom est sur toutes les lèvres.",()=>plv(),50,"Atteindre le niveau 50"],
+ ["Cerveau en ébullition","Tes chercheurs font des miracles.",()=>S.res.filter(Boolean).length,6,"Terminer 6 recherches"],
+ ["Capitaine d'industrie","Les concurrents rendent les armes.",()=>S.acq.filter(Boolean).length,3,"Racheter 3 concurrents"],
+ ["Le tour du monde","Cinq secteurs, un seul empire.",()=>S.sec.filter(x=>x.u).length,5,"Lancer 5 secteurs d'activité"],
+ ["Homme d'affaires","Les contrats pleuvent sur ton bureau.",()=>S.cdone||0,25,"Honorer 25 contrats"],
+ ["Dix mille milliards","Les chiffres donnent le vertige.",()=>S.tot,1e13,"Produire 10^13 baguettes"],
+ ["Trois étoiles","La consécration ultime.",()=>S.stars,3,"Avoir 3 étoiles Michelin"],
+ ["Légende","Les manuels d'histoire parlent de toi.",()=>plv(),100,"Atteindre le niveau 100"]
+];
+function storyPaint(){
+  const i=S.story||0;
+  if(i>=STORY.length){setH('story',"<div class='dqr'>📖 Tu as terminé toute l'histoire. Bravo, légende du pain !</div>");return}
+  const c=STORY[i],v=c[2]();
+  if(v>=c[3]){const r=Math.max(500*(i+1)*(i+1),cps()*1800);add(r);S.story=i+1;beep(900,.3);vib(40);toast(`📖 Chapitre ${i+1} terminé : ${c[0]} · +${fmt(r)} baguettes`,5000);return}
+  setH('story',`<div class="dqr"><b>Chapitre ${i+1}/${STORY.length} : ${c[0]}</b><div style="font-size:14px;margin:4px 0">${c[1]}</div><div style="font-size:14px">🎯 ${c[4]} (${fmt(Math.min(v,c[3]))} / ${fmt(c[3])})</div><i><b style="width:${Math.min(100,v/c[3]*100)}%"></b></i></div>`);
+}
+// --- pluie de baguettes (mini-jeu) ---
+$('rainbtn').onclick=()=>{
+  if(Date.now()<(S.rainT||0))return toast('La pluie reviendra bientôt…',1500);
+  S.rainT=Date.now()+300000;
+  const box=$('rainfield');box.innerHTML='';$('rain').style.display='block';
+  let n=0,gold=0,left=15;const val=Math.max(100,cps()*40);
+  $('rainhud').textContent='🌧️ 15 s · 0 prise';
+  const spawn=setInterval(()=>{
+    const g=Math.random()<.12,b=document.createElement('button');
+    b.textContent=g?'🥐':'🥖';
+    b.style.cssText=`position:absolute;top:0;left:${Math.random()*84+4}%;font-size:${g?56:46}px;background:none;border:0;cursor:pointer;padding:0;animation:fall2 ${2.2+Math.random()*1.2}s linear forwards`;
+    b.onpointerdown=e=>{e.preventDefault();if(b._d)return;b._d=1;if(g){gold++;n+=10}else n++;b.remove();beep(600+Math.min(n,40)*12,.05);vib(10);$('rainhud').textContent=`🌧️ ${Math.ceil(left)} s · ${n} prise${n>1?'s':''}`};
+    box.appendChild(b);setTimeout(()=>b.remove(),3600);
+  },430);
+  const tick=setInterval(()=>{
+    left-=.25;
+    if(left<=0){clearInterval(spawn);clearInterval(tick);const r=val*n;add(r);S.rainBest=Math.max(S.rainBest||0,n);
+      $('rain').style.display='none';toast(`🌧️ Pluie terminée : ${n} prises (${gold} croissants dorés) → +${fmt(r)} baguettes`,6000);paint();return}
+    $('rainhud').textContent=`🌧️ ${Math.ceil(left)} s · ${n} prise${n>1?'s':''}`;
+  },250);
+};
+// --- codes secrets (pseudo + mot de passe dans le champ Compte) ---
+const CODES=[
+ [8847233678625783,'mangue','🥭 Mangue','gift',86400,1],
+ [4487704349558156,'citron','🍋 Citron','clk',[50,600],1],
+ [2436988396295382,'fraise','🍓 Fraise','frz',900,1],
+ [8725187317078470,'raisin','🍇 Raisin','prod',[10,900],1],
+ [7867019076451392,'ananas','🍍 Ananas','xp',200,0],
+ [5568830581683256,'cerise','🍒 Cerise','gift',604800,7],
+ [4520311773758709,'coco','🥥 Noix de coco','xp',100,7]
+];
+function codes2(n,sec){
+  const key=n.trim().toLowerCase()+'|'+sec,hs=h53(key),c=CODES.find(x=>x[0]===hs);
+  if(!c)return false;
+  $('accSec').value='';S.codes=S.codes||{};
+  const last=S.codes[c[1]],today=dayNum();
+  if(last!==undefined&&(c[5]===0||today-last<c[5])){
+    toast(c[5]===0?`${c[2]} : ce code secret ne marche qu'une seule fois, et tu l'as déjà utilisé.`:`${c[2]} : déjà utilisé. Reviens dans ${c[5]-(today-last)} jour${c[5]-(today-last)>1?'s':''} !`,5000);return true}
+  S.codes[c[1]]=today;let msg='';
+  if(c[3]==='gift'){const r=Math.max(1e6,cps()*c[4]);add(r);msg=`+${fmt(r)} baguettes (${c[4]>=86400?Math.round(c[4]/86400)+' jour'+(c[4]>=172800?'s':''):Math.round(c[4]/3600)+' h'} de production)`}
+  else if(c[3]==='clk'){S.ccM=c[4][0];S.ccT=Date.now()+c[4][1]*1000;msg=`clics x${c[4][0]} pendant ${Math.round(c[4][1]/60)} min`}
+  else if(c[3]==='prod'){S.cbM=c[4][0];S.cbT=Date.now()+c[4][1]*1000;msg=`production x${c[4][0]} pendant ${Math.round(c[4][1]/60)} min`}
+  else if(c[3]==='frz'){frenzyUntil=Date.now()+c[4]*1000;msg=`frénésie x4 pendant ${Math.round(c[4]/60)} min`}
+  else if(c[3]==='xp'){S.xpb=(S.xpb||0)+c[4];msg=`+${c[4]} points d'expérience`}
+  beep(1000,.4);vib(80);save();
+  toast(`🎉 FÉLICITATIONS ! Code secret ${c[2]} trouvé : ${msg} !`,9000);paint();return true;
+}
+// --- roue du jour ---
+const WH=[[40,c=>{const r=Math.max(1000,c*600);add(r);return `+${fmt(r)} baguettes`}],[25,c=>{const r=Math.max(3000,c*3600);add(r);return `+${fmt(r)} baguettes (1 h de production)`}],[20,()=>{frenzyUntil=Date.now()+60000;return 'frénésie x4 pendant 60 s'}],[10,c=>{const r=Math.max(10000,c*21600);add(r);return `+${fmt(r)} baguettes (6 h de production)`}],[5,c=>{const r=Math.max(50000,c*86400);add(r);return `JACKPOT : +${fmt(r)} baguettes (24 h de production)`}]];
+$('wheel').onclick=()=>{
+  if(S.spin===dayNum())return;S.spin=dayNum();S.wheel=(S.wheel||0)+1;toast('🎡 La roue tourne…',1500);
+  setTimeout(()=>{let x=Math.random()*100,i=0;for(;i<WH.length-1;i++){if(x<WH[i][0])break;x-=WH[i][0]}
+    const t=WH[i][1](cps());beep(900,.3);toast('🎡 Roue du jour : '+t,4500);paint()},1500);
+};
+// --- pétrissage (mini-jeu) ---
+let knRun=false,knX=0;
+function knLoop(t){if(!knRun)return;knX=(Math.sin(t/330)+1)/2*100;$('knmark').style.left=knX+'%';requestAnimationFrame(knLoop)}
+$('knead').onclick=()=>{
+  if(Date.now()<(S.knT||0))return toast('Le pétrin refroidit…',1500);
+  knRun=true;$('kn').style.display='flex';$('knmsg').textContent='Arrête la barre dans la zone dorée !';
+  $('knstop').style.display='';$('knclose').style.display='none';requestAnimationFrame(knLoop);
+};
+$('knstop').onclick=()=>{
+  if(!knRun)return;knRun=false;const d=Math.abs(knX-50),c=cps();let r,msg;
+  if(d<5){r=Math.max(500,c*900);frenzyUntil=Date.now()+20000;S.perf=(S.perf||0)+1;msg=`PARFAIT ! +${fmt(r)} baguettes et frénésie 20 s`}
+  else if(d<16){r=Math.max(200,c*240);msg=`Bien joué ! +${fmt(r)} baguettes`}
+  else{r=Math.max(50,c*30);msg=`Raté… +${fmt(r)} baguettes`}
+  add(r);S.knT=Date.now()+120000;beep(d<5?1000:d<16?700:300,.25);
+  $('knmsg').textContent=msg;$('knstop').style.display='none';$('knclose').style.display='';paint();
+};
+$('knclose').onclick=()=>{$('kn').style.display='none'};
+function funPaint(){
+  const L=plv();
+  $('wheel').style.display=(L<8||S.spin===dayNum())?'none':'';
+  $('knead').style.display=L<12?'none':'';
+  $('rainbtn').style.display=L<20?'none':'';
+  {const w2=(S.rainT||0)-Date.now();$('rainbtn').textContent=w2>0?'🌧️ Pluie : '+Math.ceil(w2/1000)+' s':'🌧️ Pluie de baguettes'}
+  storyPaint();
+  {const b=$('boost'),ad=(w,t)=>{if(w>0)b.textContent=(b.textContent?b.textContent+' · ':'')+t+Math.ceil(w/1000)+' s'};
+   ad((S.cbT||0)-Date.now(),`🔮 Code x${S.cbM} : `);ad((S.ccT||0)-Date.now(),`🖱️ Clics x${S.ccM} : `)}
+  lvPaint();if(window.applyTabs)applyTabs();
+  {const kw=(S.kiwiT||0)-Date.now();if(kw>0){const b=$('boost');b.textContent=(b.textContent?b.textContent+' · ':'')+'🥝 Bonus secret x100 : '+Math.ceil(kw/1000)+' s'}}
+  const w=(S.knT||0)-Date.now();$('knead').textContent=w>0?'🥖 Pétrin : '+Math.ceil(w/1000)+' s':'🥖 Pétrir (mini-jeu)';
+}
+const hist=Array(40).fill(S.px);
+setInterval(()=>{let p=S.px;p*=1+(Math.random()-.5)*.14+(100-p)*.003;S.px=Math.min(400,Math.max(20,p));hist.push(S.px);hist.shift()},2000);
+$('binv').onclick=()=>{const a=S.n*.1;if(a<1)return toast('Pas assez de baguettes');S.avgp=(S.inv*S.avgp+a*S.px)/(S.inv+a);S.inv+=a;S.n-=a;beep(500,.08);paint()};
+$('bsell').onclick=()=>{if(S.inv<=0)return;const v=S.inv*S.px/S.avgp;S.n+=v;S.inv=0;beep(800,.15);toast('📈 Vente : '+fmt(v)+' baguettes');paint()};
+function coPaint(){
+  const L=coLvl(),t=COT.filter(c=>L>=c[0]).pop()[1];
+  $('colv').textContent=`Rang ${L} · ${t} (+${L*3} %)`;
+  DEP.forEach((d,i)=>{const e=depEls[i],p=bulk(n=>depAt(i,n),S.dep[i],d[4]),c=p.c;e.querySelector('.own').textContent=S.dep[i]||'';e.querySelector('.cost').textContent=S.dep[i]>=d[4]?'Max':(p.k>1?'×'+p.k+' · ':'')+fmt(c);e.disabled=S.dep[i]>=d[4]||!p.ok});
+  RES.forEach((r,i)=>{const e=resEls[i];e.disabled=S.res[i]||S.n<r[3];e.querySelector('.cost').textContent=S.res[i]?'Terminé ✓':fmt(r[3])});
+  {const fg=fGain();$('fdesc').textContent=fg>=1?`+${fg} franchise${fg>1?'s':''} (+${fg*25} % pour toujours). Remet TOUT à zéro.`:`Prochaine franchise à ${fmt(Math.pow(S.fr+1,2)*1e24)} baguettes produites au total (tu en es à ${fmt(S.tot)}). Franchises : ${S.fr} (+${S.fr*25} %).`;$('fran').disabled=fg<1}
+  ACQ.forEach((a,i)=>{const e=acqEls[i];e.disabled=S.acq[i]||S.n<a[3];e.querySelector('.cost').textContent=S.acq[i]?'Acquis ✓':fmt(a[3])});
+  const val=S.inv*S.px/S.avgp,g=S.inv?(S.px/S.avgp-1)*100:0;
+  $('bpx').textContent='Cours : '+S.px.toFixed(1).replace('.',',');
+  $('bpos').textContent=S.inv?`Investi : ${fmt(S.inv)} → valeur ${fmt(val)} (${g>=0?'+':''}${g.toFixed(1).replace('.',',')} %)`:'Aucune position. Achète bas, vends haut.';
+  const mn=Math.min(...hist),mx=Math.max(...hist),r=Math.max(1,mx-mn);
+  $('bpl').setAttribute('points',hist.map((v,j)=>`${j*3},${28-((v-mn)/r)*26}`).join(' '));
+  $('binv').disabled=S.n<10;$('bsell').disabled=S.inv<=0;
+}
+function resM(t){return RES.reduce((m,r,i)=>S.res[i]&&r[4]===t?m*r[5]:m,1)}
+let autoT=0;
+function auto(){
+  const lv=S.dep[5];if(!lv)return;
+  let budget=S.n*lv*.05,guard=25;
+  while(guard--){let best=-1,bc=Infinity;
+    GENS.forEach((g,i)=>{const c=Math.ceil(g[3]*Math.pow(GR,S.g[i])*Math.max(.6,1-.02*S.dep[1])*resM('g'));if(c<bc){bc=c;best=i}});
+    if(best<0||bc>budget||bc>S.n)break;S.n-=bc;budget-=bc;S.g[best]++}
+}
+const CL=['Hôtel du Lac','Cantine municipale','Traiteur Dubois','Supermarché Marché+','Festival de Cannes','Café des Sports','Mariage Leroy','Restaurant Chez Titine','Compagnie des Trains','Ambassade de France'];
+let offers=[],nextOffer=Date.now()+8000,ctSig='',oid=1;
+function newOffer(){const mult=1.3+Math.random()*.9;
+  return{id:oid++,name:CL[Math.random()*CL.length|0],cost:Math.max(1000,Math.round(cps()*(120+Math.random()*480))),mult,risk:(mult-1.3)/.9*.3,dur:30+Math.round(Math.random()*60),exp:Date.now()+120000}}
+function ctPaint(){
+  const now=Date.now(),box=$('ct');
+  S.ct=S.ct.filter(c=>{if(c.end>now)return true;
+    if(Math.random()>=c.risk){S.n+=c.reward;S.cdone=(S.cdone||0)+1;wqAdd('ctr',1);beep(850,.2);toast(`📦 ${c.name} : +${fmt(c.reward)} baguettes`,3000)}
+    else toast(`📦 ${c.name} a annulé la commande. Perte : ${fmt(c.cost)}`,3500);
+    return false});
+  offers=offers.filter(o=>o.exp>now);
+  if(offers.length<3&&now>nextOffer){offers.push(newOffer());nextOffer=now+30000+Math.random()*30000}
+  const sig=offers.map(o=>o.id).join()+'|'+S.ct.map(c=>c.end).join();
+  if(sig!==ctSig){ctSig=sig;box.innerHTML='';
+    offers.forEach(o=>{const b=document.createElement('button');b.className='item';b.dataset.o=o.id;
+      b.innerHTML='<span class="ic">📦</span><span class="tx"><b></b><small></small></span><span class="cost"></span>';
+      b.querySelector('b').textContent=o.name;
+      b.querySelector('small').textContent=`Livraison en ${o.dur} s · rapporte x${o.mult.toFixed(1).replace('.',',')} · risque ${Math.round(o.risk*100)} %`;
+      b.querySelector('.cost').textContent='Engager '+fmt(o.cost);
+      b.onclick=()=>{if(S.n>=o.cost&&S.ct.length<3){S.n-=o.cost;S.ct.push({name:o.name,cost:o.cost,reward:o.cost*o.mult*(1+.04*S.dep[8]),end:Date.now()+o.dur*1000,risk:o.risk});offers=offers.filter(x=>x!==o);beep(520,.1);paint()}};
+      box.appendChild(b)});
+    S.ct.forEach(c=>{const d=document.createElement('div');d.className='dqr';d.dataset.e=c.end;d.innerHTML='<span></span>';box.appendChild(d)});
+  }
+  box.querySelectorAll('.item').forEach(b=>{const o=offers.find(x=>String(x.id)===b.dataset.o);if(o)b.disabled=S.n<o.cost||S.ct.length>=3});
+  box.querySelectorAll('.dqr').forEach(d=>{const c=S.ct.find(x=>String(x.end)===d.dataset.e);if(c)d.firstChild.textContent=`⏳ ${c.name} : ${Math.max(0,Math.ceil((c.end-now)/1000))} s → ${fmt(c.reward)}`});
+}
+const NEWS=[()=>`Le cours du pain ${S.px>100?'grimpe':'chute'} à ${S.px.toFixed(0)} points`,()=>`${S.name||'Un boulanger anonyme'} dirige ${coLvl()>=6?'une belle entreprise':'une petite boutique'}`,()=>`Les fournils tournent à ${fmt(cps())} baguettes par seconde`,()=>'Sondage : 100 % des boulangers interrogés aiment la baguette',()=>'Le syndicat des croissants réclame plus de beurre',()=>`Un analyste prévoit ${fmt(Math.max(1,cps())*3600)} baguettes d'ici une heure`,()=>`Pénurie de farine ? Pas ici : ${fmt(S.tot)} baguettes produites`,()=>'La bourse du pain en effervescence',()=>`${S.sec.filter(x=>x.u).length} secteur${S.sec.filter(x=>x.u).length>1?'s':''} d'activité : le groupe se diversifie`,()=>S.fr?`${S.fr} franchise${S.fr>1?'s':''} ouverte${S.fr>1?'s':''} : l'empire s'étend`:'Rumeur : une franchise mondiale se prépare',()=>`Le conseil d'administration salue ${fmt(S.tot)} baguettes produites`,()=>'Les croissants dorés se font rares, dit-on',()=>'Le directeur financier déconseille de tout investir en bourse',()=>'Un client réclame une baguette de 10 mètres : demande refusée',()=>`Déjà ${S.gc||0} croissants dorés attrapés : un record pour la région`];
+let nwi=0;setInterval(()=>{$('news').textContent='📰 '+NEWS[nwi++%NEWS.length]()},9000);
+const secCost=(i,j)=>Math.ceil(SEC[i][3][j][1]*Math.pow(GR,S.sec[i].b[j]));
+function secRate(i){return S.sec[i].b.reduce((a,n,j)=>a+n*SEC[i][3][j][1]/1500,0)*(1+.08*S.dep[0])*resM('s')}
+function secCap(i){return Math.max(1,secRate(i))*(1800+600*S.dep[2])}
+function secTick(dt){if(dt<=0)return;SEC.forEach((x,i)=>{const u=S.sec[i];if(u.u)u.r=Math.min(secCap(i),u.r+secRate(i)*dt)})}
+setInterval(()=>{S.sp=S.sp.map((p,i)=>Math.min(2.2,Math.max(.4,p*(1+(Math.random()-.5)*SEC[i][5]*2)+(1-p)*.05)))},5000);
+const secUI=SEC.map((x,i)=>{
+  const c=document.createElement('div');c.className='dqr';
+  c.innerHTML=`<b>${x[0]} ${x[1]}</b> <span class="sp" style="float:right;font-weight:700"></span><div class="sl" style="font-size:14px;margin:4px 0"></div><div class="sb"></div>`;
+  const sb=c.querySelector('.sb');
+  const unlock=document.createElement('button');unlock.className='item';
+  unlock.innerHTML=`<span class="ic">${x[0]}</span><span class="tx"><b>Lancer ${x[1]}</b><small>Chaque secteur lancé : production de baguettes ×1,15</small></span><span class="cost">${fmt(x[4])}</span>`;
+  unlock.onclick=()=>{if(!S.sec[i].u&&S.n>=x[4]){S.n-=x[4];S.sec[i].u=true;beep(900,.3);toast(`${x[0]} Nouveau secteur : ${x[1]} !`,3000);paint()}};
+  sb.appendChild(unlock);
+  const bs=x[3].map((b,j)=>{const e=document.createElement('button');e.className='item';
+    e.innerHTML=`<span class="ic">${x[0]}</span><span class="tx"><b>${b[0]}</b><small class="bd"></small></span><span><span class="own"></span><div class="cost"></div></span>`;
+    e.onclick=()=>{const p=bulk(n=>secAt(i,j,n),S.sec[i].b[j],1e9);if(p.ok){S.n-=p.c;S.sec[i].b[j]+=p.k;beep(520,.1);paint()}};
+    sb.appendChild(e);return e});
+  const sell=document.createElement('button');sell.className='mini';sell.style.marginTop='6px';
+  sell.onclick=()=>{const u=S.sec[i],v=u.r*S.sp[i];if(v<1)return;u.r=0;add(v);beep(800,.15);toast(`Vente de ${x[2]} : +${fmt(v)} baguettes`,2500);paint()};
+  sb.appendChild(sell);
+  $('sec').appendChild(c);return{c,unlock,bs,sell}});
+function secPaint(){SEC.forEach((x,i)=>{const u=S.sec[i],r=secUI[i];
+  r.unlock.style.display=u.u?'none':'';r.unlock.disabled=S.n<x[4];
+  r.bs.forEach((e,j)=>{e.style.display=u.u?'':'none';const p=bulk(n=>secAt(i,j,n),u.b[j],1e9),k=p.c;e.disabled=!p.ok;
+    e.querySelector('.own').textContent=u.b[j]||'';e.querySelector('.cost').textContent=(p.k>1?'×'+p.k+' · ':'')+fmt(k);
+    e.querySelector('.bd').textContent=`+${fmt(x[3][j][1]/1500*(1+.08*S.dep[0])*resM('s'))} ${x[2]}/s`});
+  r.sell.style.display=u.u?'':'none';r.sell.textContent=`Vendre tout (${fmt(u.r*S.sp[i])} 🥖)`;r.sell.disabled=u.r*S.sp[i]<1;
+  r.c.querySelector('.sp').textContent=u.u?`Cours ${S.sp[i].toFixed(2).replace('.',',')}`:'';
+  r.c.querySelector('.sl').textContent=u.u?`Stock : ${fmt(u.r)} / ${fmt(secCap(i))} ${x[2]} · ${fmt(secRate(i))}/s`:'Verrouillé';
+})}
+function goalPaint(){
+  const c=cps();let best=null;
+  const cand=(name,cost)=>{if(cost>S.n&&(!best||cost<best[1]))best=[name,cost]};
+  GENS.forEach((g,i)=>cand(g[1],Math.ceil(g[3]*Math.pow(GR,S.g[i])*Math.max(.6,1-.02*S.dep[1])*resM('g'))));
+  SEC.forEach((x,i)=>{if(!S.sec[i].u)cand('Lancer '+x[1],x[4])});
+  const T=t=>t<60?Math.ceil(t)+' s':t<3600?Math.ceil(t/60)+' min':t<86400?Math.ceil(t/3600)+' h':'plus de 24 h';
+  $('goal').textContent=pGain()>=1?`⭐ Tu peux décrocher ${pGain()} étoile${pGain()>1?'s':''} Michelin !`:best?`🎯 Prochain objectif : ${best[0]}${c>0?' dans '+T((best[1]-S.n)/c):''}`:'';
+}
+const _paint=paint;
+paint=function(){
+  _paint();
+  suPaint();dqPaint();skPaint();extraPaint();coPaint();ctPaint();secPaint();goalPaint();funPaint();bdPaint();bstPaint();
+  $('stars').textContent=S.stars?`⭐ ${S.stars} étoile${S.stars>1?'s':''} : +${S.stars*5} % de production`:'';
+  const g=pGain();
+  $('pdesc').textContent=g>=1?`+${g} étoile${g>1?'s':''} (+${g*5} % pour toujours). Remet les boulangers à zéro.`:`Prochaine étoile à ${fmt(Math.pow(S.stars+1,2)*1e11)} baguettes produites au total (tu en es à ${fmt(S.tot-S.t0)}).`;
+  $('pres').disabled=g<1;
+  const n=Object.keys(S.ach).length;$('achn').textContent=`${n}/${ACH.length}`;
+  ACH.forEach((a,i)=>badges[i].classList.toggle('on',!!S.ach[a.id]));
+};
+$('share').onclick=async()=>{
+  const url=location.protocol.startsWith('http')?' '+location.href:'';
+  const text=`J'ai fabriqué ${fmt(Math.floor(S.tot))} baguettes sur Empire Infini 🥖 (${COT.filter(c=>coLvl()>=c[0]).pop()[1]}${S.stars?', '+S.stars+' ⭐':''}). Peux-tu faire mieux ?${url}`;
+  try{if(navigator.share){await navigator.share({text});return}
+    await navigator.clipboard.writeText(text);toast('Message copié. Colle-le à un ami !')}
+  catch(e){toast('Copie impossible sur cet appareil')}
+};
+$('reset').onclick=()=>{if(confirm('Tout effacer et recommencer à zéro ?')){const keep={pid:S.pid,name:S.name,snd:S.snd,skin:S.skin,sku:S.sku};S=fresh();Object.assign(S,keep);S.t=Date.now();UPS.forEach((u,i)=>uRef[i].style.display='');frenzyUntil=0;save();paint()}};
+function setBuy(v){BUY=v;$('buy').textContent='Achat : '+(BUY?'x'+BUY:'max');document.querySelectorAll('.buysel button').forEach(b=>b.classList.toggle('on',+b.dataset.b===BUY));paint()}
+$('buy').onclick=()=>setBuy(BUY===1?10:BUY===10?100:BUY===100?0:1);
+document.querySelectorAll('.buysel button').forEach(b=>{b.onclick=()=>setBuy(+b.dataset.b)});
+function buyAllOf(n,flags,cost,name){
+  const idx=[...Array(n).keys()].filter(i=>!flags[i]).sort((a,b)=>cost(a)-cost(b));let c=0;
+  for(const i of idx){if(S.n>=cost(i)){S.n-=cost(i);flags[i]=true;c++}else break}
+  if(c){beep(700,.2);toast(`${name} : ${c} achat${c>1?'s':''} !`,2500);paint()}else toast('Pas assez de baguettes',1500);
+}
+$('upsall').onclick=()=>buyAllOf(UPS.length,S.u,i=>UPS[i][3],'Améliorations');
+$('resall').onclick=()=>buyAllOf(RES.length,S.res,i=>RES[i][3],'Recherches');
+$('acqall').onclick=()=>buyAllOf(ACQ.length,S.acq,i=>ACQ[i][3],'Acquisitions');
+setBuy(1);
+$('exp').onclick=async()=>{save();const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  try{await navigator.clipboard.writeText(code);toast('Code de sauvegarde copié. Garde-le précieusement !',3500)}catch(e){prompt('Copie ce code de sauvegarde :',code)}};
+$('imp').onclick=()=>{const c=prompt('Colle ici ton code de sauvegarde :');if(!c)return;
+  try{const o=JSON.parse(decodeURIComponent(escape(atob(c.trim()))));if(!o||!Array.isArray(o.g))throw 0;
+    window.__noSave=true;localStorage.setItem('baguette-save',JSON.stringify(o));location.reload()}
+  catch(e){window.__noSave=false;toast('Code invalide')}};
+(function(){
+  const R=$('right');
+  const G=[['🥖 Jeu',['histoire','défis','boulangers','améliorations','boosts']],['🏢 Entreprise',['entreprise','recherche','acquisitions','contrats','bourse']],['🌍 Secteurs',['secteurs']],['⭐ Prestige',['étoiles','franchise']],['👤 Profil',['collection','classement','succès','statistiques','compte','anniversaire']]];
+  let cur=0,cl=0;
+  [...R.children].forEach(el=>{
+    if(el.tagName==='H2'){const t=el.textContent.toLowerCase();const k=G.findIndex(g=>g[1].some(w=>t.includes(w)));if(k>=0)cur=k;const gg=GATE.find(x=>t.includes(x[0]));cl=gg?gg[1]:0}
+    el.dataset.g=cur;el.dataset.lv=cl});
+  const bar=document.createElement('div');bar.id='tabs';
+  const btns=G.map((g,k)=>{const b=document.createElement('button');b.textContent=g[0];b.onclick=()=>show(k);bar.appendChild(b);return b});
+  R.insertBefore(bar,R.firstChild);
+  let curTab=0,key='';
+  const minLv=G.map((g,i)=>Math.min(...[...R.children].filter(el=>+el.dataset.g===i&&el.tagName==='H2').map(el=>+el.dataset.lv||0)));
+  function applyTabs(force){
+    const L=plv(),kk=L+'|'+curTab;if(!force&&kk===key)return;key=kk;
+    [...R.children].forEach(el=>{if(el===bar)return;const need=+el.dataset.lv||0;
+      el.style.display=(+el.dataset.g===curTab&&(L>=need||el.tagName==='H2'))?'':'none';
+      if(el.tagName==='H2'){let lk=el.querySelector('.lk');
+        if(!lk){lk=document.createElement('span');lk.className='lk';lk.style.cssText='font-weight:500;font-size:14px;color:#b45309;margin-left:8px';el.appendChild(lk)}
+        lk.textContent=L>=need?'':'🔒 niveau '+need}});
+    btns.forEach((b,i)=>{b.textContent=G[i][0]+(L<minLv[i]?' 🔒 '+minLv[i]:'');b.classList.toggle('on',i===curTab)});
+  }
+  window.applyTabs=applyTabs;
+  function show(k){curTab=k;applyTabs(true);try{localStorage.setItem('empire-tab',k)}catch(e){}}
+  let k0=0;try{k0=+localStorage.getItem('empire-tab')||0}catch(e){}
+  show(k0>=0&&k0<G.length?k0:0);
+})();
+try{if(!localStorage.getItem('empire-seen')&&S.tot<10)$('tuto').style.display='flex'}catch(e){}
+$('tutoOk').onclick=()=>{$('tuto').style.display='none';try{localStorage.setItem('empire-seen','1')}catch(e){}};
+const mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):{matches:false};
+let thm='auto';try{thm=localStorage.getItem('empire-theme')||'auto'}catch(e){}
+const applyTheme=()=>{document.body.classList.toggle('dark',thm==='dark'||(thm==='auto'&&mq.matches));$('theme').textContent='Thème : '+({auto:'auto',light:'clair',dark:'sombre'})[thm]};
+$('theme').onclick=()=>{thm=thm==='auto'?'dark':thm==='dark'?'light':'auto';try{localStorage.setItem('empire-theme',thm)}catch(e){}applyTheme()};
+applyTheme();
+$('note').textContent='Chiffres : '+(NOTE?'scientifiques':'abrégés');
+$('note').onclick=()=>{NOTE=NOTE?0:1;try{localStorage.setItem('empire-note',NOTE)}catch(e){}$('note').textContent='Chiffres : '+(NOTE?'scientifiques':'abrégés');paint()};
+$('snd').textContent='Son : '+(S.snd?'oui':'non');
+$('snd').onclick=()=>{S.snd=!S.snd;$('snd').textContent='Son : '+(S.snd?'oui':'non');beep(600,.1)};
+paint();
+</script>
+</body>
+</html>
