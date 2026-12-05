@@ -1,0 +1,98 @@
+SUPER BAGUETTE - METTRE LE JEU EN LIGNE AVEC COMPTES ET CLASSEMENT
+===================================================================
+
+CE QUE CONTIENT CE DOSSIER
+  index.html                         le jeu
+  netlify/functions/account.mjs      le serveur des comptes (pseudo + code secret, sauvegarde cloud)
+  netlify/functions/leaderboard.mjs  le serveur du classement mondial
+  package.json                       indique à Netlify ce qu'il doit installer
+  netlify.toml                       réglages Netlify
+  .gitignore                         (facultatif) fichiers à ne pas envoyer sur GitHub
+
+IMPORTANT : sans les deux fichiers .mjs mis en ligne, le jeu fonctionne mais
+"Créer le compte" et le classement affichent "indisponible".
+
+
+-------------------------------------------------------------------
+IMPORTANT AVANT DE COMMENCER : GARDE TON ADRESSE ACTUELLE
+-------------------------------------------------------------------
+Les parties des joueurs sont rangées dans leur navigateur, liées à l'adresse du site.
+Si tu changes d'adresse (nouveau site Netlify = nouvelle adresse), les joueurs
+repartent de zéro. Utilise donc ton site Netlify EXISTANT, pas un nouveau.
+
+
+-------------------------------------------------------------------
+MÉTHODE A (sans ligne de commande) : GITHUB + NETLIFY
+-------------------------------------------------------------------
+1. Crée un compte gratuit sur github.com (si tu n'en as pas).
+
+2. Crée un dépôt : bouton "+" en haut à droite > "New repository".
+   Nom : super-baguette. Laisse tout le reste par défaut > "Create repository".
+
+3. Sur la page du dépôt, clique sur "uploading an existing file".
+   Dézippe ce dossier sur ton ordinateur, puis GLISSE-DÉPOSE son CONTENU
+   (index.html, netlify.toml, package.json et le dossier "netlify") dans la page.
+   Vérifie que la liste affiche bien "netlify/functions/account.mjs" et
+   "netlify/functions/leaderboard.mjs", puis clique sur "Commit changes".
+
+4. Sur app.netlify.com, ouvre TON SITE EXISTANT :
+   Site configuration > Build & deploy > Continuous deployment > "Link repository"
+   (ou "Link site to Git") > GitHub > choisis "super-baguette".
+   Branche : main. Build command : laisse vide. Publish directory : un simple point  .
+   Clique sur "Save". Netlify publie le site : attends "Published" (1 à 2 minutes).
+   (Si tu n'as pas encore de site Netlify : "Add new site" > "Import an existing
+   project" > GitHub > "super-baguette" > "Deploy".)
+   Si l'option "Link repository" n'existe pas pour ton site, utilise la méthode B.
+
+5. VÉRIFIE que tout marche. Ouvre dans ton navigateur (remplace par ton adresse) :
+     https://TON-SITE.netlify.app/.netlify/functions/account
+        -> doit afficher :  {"ok":true,"service":"comptes"}
+     https://TON-SITE.netlify.app/.netlify/functions/leaderboard
+        -> doit afficher :  {"top":[],"total":0,"me":null}
+   Dans Netlify, l'onglet "Functions" doit lister "account" et "leaderboard".
+
+6. Dans le jeu : onglet Profil > Compte : crée un compte. Un message
+   "Compte créé" confirme que le serveur répond.
+
+METTRE À JOUR LE JEU PLUS TARD (méthode A) : sur GitHub, ouvre le fichier index.html,
+clique sur le crayon (ou "Add file > Upload files" pour le remplacer), puis "Commit changes".
+Netlify republie tout seul. Les parties des joueurs sont conservées.
+
+
+-------------------------------------------------------------------
+MÉTHODE B (ligne de commande) : NETLIFY CLI
+-------------------------------------------------------------------
+1. Installe Node.js (version LTS) depuis nodejs.org.
+2. Ouvre un terminal DANS ce dossier, puis tape, une ligne après l'autre :
+     npm install
+     npm install -g netlify-cli
+     netlify login
+     netlify link          (choisis ton site existant dans la liste)
+     netlify deploy --prod
+3. Fais la vérification de l'étape 5 ci-dessus.
+Pour mettre à jour plus tard : remplace index.html puis relance "netlify deploy --prod".
+
+
+-------------------------------------------------------------------
+CE QUI NE MARCHE PAS (ET POURQUOI)
+-------------------------------------------------------------------
+- "Serveur de comptes indisponible" / "Classement indisponible" :
+  les fonctions ne sont pas en ligne. Cause habituelle : le dossier
+  netlify/functions n'a pas été envoyé (vérifie sur GitHub), ou le site a été
+  publié par glisser-déposer au lieu de GitHub/CLI.
+- Adresse .../functions/account en erreur 404 : même cause.
+- Erreur de build sur Netlify : vérifie que package.json est bien à la racine.
+
+CE QUE LE SERVEUR PROTÈGE
+- Les codes secrets sont stockés chiffrés (jamais en clair).
+- Après 5 mauvais essais, le compte est bloqué 15 minutes.
+- Un pseudo pris par un compte ne peut plus être utilisé au classement par un autre joueur.
+
+LIMITES À CONNAÎTRE
+- Pas d'e-mail : un code secret perdu ne peut pas être récupéré.
+- Les scores sont envoyés par le navigateur : un joueur averti peut tricher
+  (les valeurs absurdes sont refusées, mais pas les scores truqués plausibles).
+- Les codes secrets du jeu (kiwi, mangue...) comptent dans le classement.
+- Les données (comptes, classement) sont dans Netlify Blobs, visibles dans
+  l'interface Netlify. Si beaucoup de joueurs écrivent en même temps, un envoi
+  peut se perdre : sans gravité pour un petit site.
